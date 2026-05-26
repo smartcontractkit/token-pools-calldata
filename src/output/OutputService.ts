@@ -178,7 +178,7 @@ export class OutputService {
    *   createdAt: Date.now(),
    *   meta: {
    *     name: 'Deploy Token',
-   *     description: 'Deploy BurnMintERC20 token',
+   *     description: 'Deploy CrossChainToken',
    *     txBuilderVersion: '1.18.0',
    *     createdFromSafeAddress: '0xSafe',
    *     createdFromOwnerAddress: '0xOwner'

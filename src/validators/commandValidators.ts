@@ -14,11 +14,14 @@
  */
 
 import { OUTPUT_FORMAT } from '../config';
+import { ethers } from 'ethers';
+import { ValidationError } from './ValidationError';
 import {
   validateOptionalAddress,
   validateTokenAddress,
   validatePoolAddress,
   validateDeployerAddress,
+  validateHooksAddress,
 } from './addressValidator';
 import { validateSalt } from './saltValidator';
 import { validateSafeJsonParams } from './formatValidator';
@@ -221,6 +224,13 @@ export function validateChainUpdateOptions(options: ChainUpdateOptions): void {
  * @public
  */
 export function validateTokenDeploymentOptions(options: DeploymentOptions): void {
+  if (!options.safe || !ethers.isAddress(options.safe)) {
+    throw new ValidationError(
+      'Safe address (-s) is required for token deployment — it is used as futureOwner in the factory call',
+      'safe',
+      options.safe,
+    );
+  }
   validateOptionalSafeParams(options);
   validateDeployerAddress(options.deployer);
   validateSalt(options.salt);
@@ -257,6 +267,13 @@ export function validateTokenDeploymentOptions(options: DeploymentOptions): void
  * @public
  */
 export function validatePoolDeploymentOptions(options: DeploymentOptions): void {
+  if (!options.safe || !ethers.isAddress(options.safe)) {
+    throw new ValidationError(
+      'Safe address (-s) is required for pool deployment — it is used as futureOwner in the factory call',
+      'safe',
+      options.safe,
+    );
+  }
   validateOptionalSafeParams(options);
   validateDeployerAddress(options.deployer);
   validateSalt(options.salt);
@@ -322,8 +339,13 @@ export function validateMintOptions(options: MintOptions): void {
  *
  * @public
  */
-export function validateAllowListOptions(options: PoolOperationOptions): void {
+export function validateAllowListOptions(
+  options: { pool: string; hooks?: string } & BaseOptions,
+): void {
   validatePoolAddress(options.pool);
+  if (options.hooks) {
+    validateHooksAddress(options.hooks);
+  }
   validateOptionalSafeParams(options);
   validateSafeJsonFormat(options);
 }
@@ -731,4 +753,129 @@ export function validateCheckTokenAdminRegistryOptions(
     throw new Error('TokenAdminRegistry address (--token-admin-registry) is required');
   }
   validateTokenAddress(options.token);
+}
+
+/**
+ * Finality config command options.
+ *
+ * @internal
+ */
+interface FinalityConfigOptions extends BaseOptions {
+  /** TokenPool contract address (required) */
+  pool: string;
+
+  /** Block depth for fast-finality (1–65535, optional; default 0 = disabled) */
+  blockdepth?: string;
+
+  /** Enable WAIT_FOR_SAFE mode (optional flag) */
+  waitForSafe?: boolean;
+
+  /** Remote chain selector for FTF rate limits (required if any rate limit option is set) */
+  chainSelector?: string;
+
+  /** Outbound FTF bucket capacity (optional) */
+  outboundCapacity?: string;
+
+  /** Outbound FTF bucket rate */
+  outboundRate?: string;
+
+  /** Whether outbound FTF bucket is enabled ('true'/'false') */
+  outboundEnabled?: string;
+
+  /** Inbound FTF bucket capacity (optional) */
+  inboundCapacity?: string;
+
+  /** Inbound FTF bucket rate */
+  inboundRate?: string;
+
+  /** Whether inbound FTF bucket is enabled ('true'/'false') */
+  inboundEnabled?: string;
+}
+
+/**
+ * Validates generate-finality-config command options.
+ *
+ * Validates all parameters for the `generate-finality-config` CLI command.
+ *
+ * @param options - Finality config command options
+ * @throws {Error} If any validation fails
+ *
+ * @remarks
+ * Validation Steps:
+ * 1. Validate required pool address format
+ * 2. Validate optional blockdepth (1–65535 if provided)
+ * 3. Validate that chainSelector is provided when any FTF rate limit option is set
+ * 4. Validate optional Safe parameters and safe-json format params
+ *
+ * @example
+ * ```typescript
+ * // Disable fast finality (reset)
+ * validateFinalityConfigOptions({ pool: '0x...', format: 'calldata' });
+ *
+ * // With block depth
+ * validateFinalityConfigOptions({ pool: '0x...', blockdepth: '5', format: 'calldata' });
+ *
+ * // With FTF rate limits
+ * validateFinalityConfigOptions({
+ *   pool: '0x...',
+ *   blockdepth: '5',
+ *   chainSelector: '16015286601757825753',
+ *   outboundCapacity: '1000000',
+ *   outboundRate: '100',
+ *   outboundEnabled: 'true',
+ *   inboundCapacity: '1000000',
+ *   inboundRate: '100',
+ *   inboundEnabled: 'true',
+ *   format: 'safe-json',
+ *   chainId: '84532',
+ *   safe: '0xSafe',
+ *   owner: '0xOwner'
+ * });
+ * ```
+ *
+ * @public
+ */
+export function validateFinalityConfigOptions(options: FinalityConfigOptions): void {
+  validatePoolAddress(options.pool);
+
+  if (options.blockdepth !== undefined && options.blockdepth !== '') {
+    const depth = Number(options.blockdepth);
+    if (!Number.isInteger(depth) || depth < 1 || depth > 65535) {
+      throw new Error('--blockdepth must be an integer between 1 and 65535');
+    }
+  }
+
+  // Detect whether any FTF rate limit option was provided
+  const hasFtfOption = [
+    options.chainSelector,
+    options.outboundCapacity,
+    options.outboundRate,
+    options.outboundEnabled,
+    options.inboundCapacity,
+    options.inboundRate,
+    options.inboundEnabled,
+  ].some((v) => v !== undefined && v !== '');
+
+  if (hasFtfOption && !options.chainSelector) {
+    throw new Error('--chain-selector is required when specifying FTF rate limit options');
+  }
+
+  validateOptionalSafeParams(options);
+  validateSafeJsonFormat(options);
+}
+
+/**
+ * Validates update-advanced-pool-hooks command options.
+ *
+ * @param options - Command options
+ * @throws {ValidationError} If any validation fails
+ * @public
+ */
+export function validateUpdateAdvancedPoolHooksOptions(
+  options: { pool: string; hooks: string } & BaseOptions,
+): void {
+  validatePoolAddress(options.pool);
+  validateHooksAddress(options.hooks);
+  validateOptionalSafeParams(options);
+  validateSafeJsonFormat(options);
 }

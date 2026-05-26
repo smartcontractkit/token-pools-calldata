@@ -194,6 +194,8 @@ export type AllowListUpdatesInput = z.infer<typeof allowListUpdatesSchema>;
  * @public
  */
 export interface SafeAllowListMetadata extends SafeMetadata {
-  /** Address of the TokenPool contract to update */
-  tokenPoolAddress: string;
+  /** Address of the contract being updated (pool for v1, hooks contract for v2) */
+  contractAddress: string;
+  /** If true, the target is an AdvancedPoolHooks contract (v2); otherwise a v1 TokenPool */
+  useHooks: boolean;
 }

@@ -323,7 +323,7 @@ export function createRateLimiterFormatter(
         name: 'Update Chain Rate Limiter Configuration',
         description,
         contractInterface: interfaceProvider.getTokenPoolInterface(),
-        functionName: 'setChainRateLimiterConfig',
+        functionName: 'setRateLimitConfig',
       });
     },
   };

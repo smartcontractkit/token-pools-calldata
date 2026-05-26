@@ -42,6 +42,7 @@ export interface PoolDeploymentGenerator {
    * @param inputJson - JSON string containing pool deployment parameters
    * @param factoryAddress - Address of the TokenPoolFactory contract
    * @param salt - 32-byte salt for CREATE2 deterministic deployment (hex string with 0x prefix)
+   * @param safeAddress - Address of the Safe multisig (receives DEFAULT_ADMIN_ROLE via beginDefaultAdminTransfer)
    *
    * @returns Transaction data containing target address, encoded function call, and operation type
    *
@@ -60,6 +61,7 @@ export interface PoolDeploymentGenerator {
     inputJson: string,
     factoryAddress: string,
     salt: string,
+    safeAddress: string,
   ): Promise<SafeTransactionDataBase>;
 }
 
@@ -163,9 +165,14 @@ export function createPoolDeploymentGenerator(
       inputJson: string,
       factoryAddress: string,
       salt: string,
+      safeAddress: string,
     ): Promise<SafeTransactionDataBase> {
       if (!ethers.isAddress(factoryAddress)) {
         throw new PoolDeploymentError('Invalid factory address');
+      }
+
+      if (!ethers.isAddress(safeAddress)) {
+        throw new PoolDeploymentError('Invalid Safe address');
       }
 
       if (!salt) {
@@ -206,14 +213,23 @@ export function createPoolDeploymentGenerator(
             ? BYTECODES.BURN_MINT_TOKEN_POOL
             : BYTECODES.LOCK_RELEASE_TOKEN_POOL;
 
+        // LockReleaseTokenPool uses a lockBox for managing liquidity on the origin chain.
+        // For BurnMint pools, pass ZeroAddress (no lockBox needed).
+        const lockBox =
+          parsedInput.poolType === 'LockReleaseTokenPool'
+            ? (parsedInput.lockBox ?? ethers.ZeroAddress)
+            : ethers.ZeroAddress;
+
         // Encode the function call to deployTokenPoolWithExistingToken
         const data = factoryInterface.encodeFunctionData('deployTokenPoolWithExistingToken', [
           parsedInput.token,
           parsedInput.decimals,
+          poolTypeValue,
           remoteTokenPools,
           poolBytecode,
+          lockBox,
           salt,
-          poolTypeValue,
+          safeAddress, // futureOwner — factory calls beginDefaultAdminTransfer(safeAddress)
         ]);
 
         logger.info('Successfully generated pool deployment transaction');
@@ -228,6 +244,7 @@ export function createPoolDeploymentGenerator(
         logError(error, 'generate pool deployment transaction', {
           factoryAddress,
           salt,
+          safeAddress,
         });
         throw error instanceof Error
           ? new PoolDeploymentError('Failed to generate deployment transaction', undefined, error)

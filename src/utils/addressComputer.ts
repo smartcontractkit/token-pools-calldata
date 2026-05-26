@@ -203,7 +203,7 @@ export function createAddressComputer(logger: ILogger): IAddressComputer {
      * ```typescript
      * const predictedAddress = addressComputer.computeCreate2Address(
      *   '0x779877A7B0D9E8603169DdbD7836e478b4624789', // TokenPoolFactory
-     *   BYTECODES.FactoryBurnMintERC20,
+     *   BYTECODES.CROSS_CHAIN_TOKEN,
      *   '0x0000000000000000000000000000000000000000000000000000000123456789',
      *   '0x17d8a409fe2cef2d3808bcb61f14abeffc28876e' // Safe address
      * );

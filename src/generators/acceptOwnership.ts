@@ -1,13 +1,15 @@
 /**
  * @fileoverview Accept ownership transaction generator for contracts with two-step ownership.
  *
- * This module generates transactions for accepting ownership of contracts that use the
- * two-step ownership transfer pattern (transferOwnership + acceptOwnership). This pattern
- * is used by Chainlink contracts including BurnMintERC20 tokens and TokenPool contracts.
+ * Supports two ownership acceptance patterns used by CCIP contracts:
  *
- * Two-Step Ownership Pattern:
- * 1. Current owner calls `transferOwnership(newOwner)` - sets `pendingOwner`
- * 2. New owner calls `acceptOwnership()` - becomes the actual `owner`
+ * - `ownable` (default): Calls `acceptOwnership()` — for TokenPool contracts that use
+ *   the Chainlink two-step Ownable pattern (transferOwnership + acceptOwnership).
+ *
+ * - `default-admin`: Calls `acceptDefaultAdminTransfer()` — for CrossChainToken contracts
+ *   that use OpenZeppelin's AccessControlDefaultAdminRules. The TokenPoolFactory 2.0.0
+ *   calls `beginDefaultAdminTransfer(futureOwner)` on the token during deployment; the
+ *   Safe must call `acceptDefaultAdminTransfer()` to finalise the transfer.
  *
  * @module generators/acceptOwnership
  */
@@ -20,80 +22,43 @@ import { AcceptOwnershipError } from '../errors';
 import { executeAsync } from '../errors/AsyncErrorHandler';
 import { ILogger } from '../interfaces';
 
+/** Ownership acceptance method. */
+export type AcceptOwnershipMethod = 'ownable' | 'default-admin';
+
 /**
  * Generator interface for accept ownership transactions.
- *
- * Generates transactions for the `acceptOwnership()` function call. This function
- * has no parameters - it simply transfers ownership from the current owner to
- * the caller (who must be the `pendingOwner`).
- *
- * @remarks
- * Use Cases:
- * - After TokenPoolFactory deployment, Safe is set as pendingOwner on token and pool
- * - Safe must accept ownership before calling owner-only functions like `applyChainUpdates`
- * - Any contract using Chainlink's two-step ownership pattern
- *
- * @example
- * ```typescript
- * const generator = createAcceptOwnershipGenerator(logger);
- * const tx = generator.generate("0xPoolAddress...");
- * // tx.data = "0x79ba5097" (acceptOwnership function selector)
- * ```
  *
  * @public
  */
 export interface AcceptOwnershipGenerator {
   /**
-   * Generates accept ownership transaction data.
+   * Generates the acceptance transaction for a contract.
    *
    * @param contractAddress - Address of the contract to accept ownership of
+   * @param method - `'ownable'` (default) for `acceptOwnership()`;
+   *                 `'default-admin'` for `acceptDefaultAdminTransfer()`
    * @returns Promise resolving to transaction data for Safe execution
    */
-  generate(contractAddress: string): Promise<SafeTransactionDataBase>;
+  generate(
+    contractAddress: string,
+    method?: AcceptOwnershipMethod,
+  ): Promise<SafeTransactionDataBase>;
 }
 
 /**
  * Creates an accept ownership transaction generator.
  *
- * Factory function that creates a generator for `acceptOwnership()` transactions.
- * The generated transactions can be used with any contract that implements the
- * two-step ownership transfer pattern.
- *
  * @param logger - Logger instance for operation logging
  * @returns Accept ownership generator instance
- *
- * @remarks
- * The `acceptOwnership()` function:
- * - Has no parameters
- * - Must be called by the `pendingOwner` address
- * - Transfers ownership from current owner to caller
- * - Clears the `pendingOwner` field
- *
- * Function Signature:
- * ```solidity
- * function acceptOwnership() external
- * ```
- *
- * Function Selector: `0x79ba5097`
- *
- * @example
- * ```typescript
- * const logger = createLogger();
- * const generator = createAcceptOwnershipGenerator(logger);
- *
- * // Generate for a token
- * const tokenTx = generator.generate("0xTokenAddress...");
- *
- * // Generate for a pool
- * const poolTx = generator.generate("0xPoolAddress...");
- * ```
  *
  * @public
  */
 export function createAcceptOwnershipGenerator(logger: ILogger): AcceptOwnershipGenerator {
   return {
-    async generate(contractAddress: string): Promise<SafeTransactionDataBase> {
-      // Validate address format using executeAsync for consistency with other generators
+    async generate(
+      contractAddress: string,
+      method: AcceptOwnershipMethod = 'ownable',
+    ): Promise<SafeTransactionDataBase> {
       await executeAsync(
         () => {
           if (!ethers.isAddress(contractAddress)) {
@@ -108,16 +73,19 @@ export function createAcceptOwnershipGenerator(logger: ILogger): AcceptOwnership
         { contractAddress },
       );
 
-      logger.info('Generating accept ownership transaction', {
-        contractAddress,
-      });
+      logger.info('Generating accept ownership transaction', { contractAddress, method });
+      const fnSig =
+        method === 'default-admin'
+          ? 'function acceptDefaultAdminTransfer()'
+          : 'function acceptOwnership()';
+      const fnName = method === 'default-admin' ? 'acceptDefaultAdminTransfer' : 'acceptOwnership';
 
-      // acceptOwnership() has no parameters - just encode the function selector
-      const iface = new ethers.Interface(['function acceptOwnership()']);
-      const data = iface.encodeFunctionData('acceptOwnership', []);
+      const iface = new ethers.Interface([fnSig]);
+      const data = iface.encodeFunctionData(fnName, []);
 
       logger.info('Successfully generated accept ownership transaction', {
         contractAddress,
+        method,
         functionSelector: data.slice(0, 10),
       });
 

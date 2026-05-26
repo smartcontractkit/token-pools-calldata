@@ -132,7 +132,7 @@ export function validateOptionalAddress(address: string | undefined, fieldName =
  *
  * @internal
  */
-type AddressField = 'safe' | 'owner' | 'token' | 'pool' | 'deployer';
+type AddressField = 'safe' | 'owner' | 'token' | 'pool' | 'deployer' | 'hooks';
 
 /**
  * Mapping of address fields to their validation error messages.
@@ -147,6 +147,7 @@ const ADDRESS_FIELD_ERRORS: Record<AddressField, string> = {
   token: VALIDATION_ERRORS.INVALID_TOKEN_ADDRESS,
   pool: VALIDATION_ERRORS.INVALID_POOL_ADDRESS,
   deployer: VALIDATION_ERRORS.INVALID_DEPLOYER_ADDRESS,
+  hooks: VALIDATION_ERRORS.INVALID_HOOKS_ADDRESS,
 };
 
 /**
@@ -280,4 +281,15 @@ export function validatePoolAddress(address: string): void {
  */
 export function validateDeployerAddress(address: string): void {
   validateSpecificAddress(address, 'deployer');
+}
+
+/**
+ * Validates an AdvancedPoolHooks contract address.
+ *
+ * @param address - The hooks contract address to validate
+ * @throws {ValidationError} If address is invalid
+ * @public
+ */
+export function validateHooksAddress(address: string): void {
+  validateSpecificAddress(address, 'hooks');
 }

@@ -49,7 +49,7 @@ import { DEFAULTS } from '../config';
  *     safeAddress: '0x5419...',
  *     ownerAddress: '0x0000...'
  *   },
- *   name: 'Deploy BurnMintERC20 Token',
+ *   name: 'Deploy CrossChainToken',
  *   description: 'Deploy LINK token with 18 decimals',
  *   contractInterface: new ethers.Interface(FactoryABI),
  *   functionName: 'deployToken'
@@ -102,8 +102,8 @@ export interface SafeJsonBuilderOptions {
  *   },
  *   name: 'Grant Mint and Burn Roles',
  *   description: 'Grant both roles to TokenPool',
- *   contractInterface: new ethers.Interface(BurnMintERC20ABI),
- *   functionNames: ['grantMintRole', 'grantBurnRole']
+ *   contractInterface: new ethers.Interface(CrossChainTokenABI),
+ *   functionNames: ['grantRole', 'grantRole']
  * };
  * ```
  *
@@ -173,7 +173,7 @@ export interface MultiSafeJsonBuilderOptions {
  *     safeAddress: '0x5419c6d83473d1c653e7b51e8568fafedce94f01',
  *     ownerAddress: '0x0000000000000000000000000000000000000000'
  *   },
- *   name: 'Deploy BurnMintERC20 Token',
+ *   name: 'Deploy CrossChainToken',
  *   description: 'Deploy LINK token contract via TokenPoolFactory',
  *   contractInterface: factoryInterface,
  *   functionName: 'deployToken'
@@ -278,18 +278,18 @@ export function buildSafeTransactionJson(
  *
  * @example
  * ```typescript
- * const tokenInterface = new ethers.Interface(BurnMintERC20ABI);
+ * const tokenInterface = new ethers.Interface(CrossChainTokenABI);
  * const transactions = [
  *   {
  *     to: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
  *     value: '0',
- *     data: '0x1111...',  // grantMintRole calldata
+ *     data: '0x1111...',  // grantRole(MINTER_ROLE) calldata
  *     operation: SafeOperationType.Call
  *   },
  *   {
  *     to: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
  *     value: '0',
- *     data: '0x2222...',  // grantBurnRole calldata
+ *     data: '0x2222...',  // grantRole(BURNER_ROLE) calldata
  *     operation: SafeOperationType.Call
  *   }
  * ];
@@ -304,7 +304,7 @@ export function buildSafeTransactionJson(
  *   name: 'Grant Mint and Burn Roles to Pool',
  *   description: 'Grant both mint and burn roles to TokenPool for cross-chain transfers',
  *   contractInterface: tokenInterface,
- *   functionNames: ['grantMintRole', 'grantBurnRole']
+ *   functionNames: ['grantRole', 'grantRole']
  * });
  *
  * // Output: SafeTransactionBuilderJSON with 2 transactions

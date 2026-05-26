@@ -32,25 +32,26 @@ import { ILogger, IInterfaceProvider } from '../interfaces';
  */
 export interface AllowListUpdatesGenerator {
   /**
-   * Generates an allow list update transaction for a token pool.
+   * Generates an allow list update transaction.
    *
-   * @param inputJson - JSON string containing addresses to add and remove from allow list
-   * @param tokenPoolAddress - Address of the TokenPool contract
+   * @param inputJson - JSON string containing addresses to add and remove
+   * @param targetAddress - Pool address (v1) or AdvancedPoolHooks address (v2)
+   * @param useHooks - If true, encodes against AdvancedPoolHooks interface (v2);
+   *   if false or omitted, encodes against TokenPool v1 interface (direct allow list)
    *
    * @returns Transaction data containing target address, encoded function call, and operation type
    *
    * @throws {AllowListUpdatesError} When validation fails or transaction generation fails
-   *
-   * @see {@link allowListUpdatesSchema} for input JSON schema
-   * @see {@link SafeTransactionDataBase} for return type structure
    */
-  generate(inputJson: string, tokenPoolAddress: string): Promise<SafeTransactionDataBase>;
+  generate(
+    inputJson: string,
+    targetAddress: string,
+    useHooks?: boolean,
+  ): Promise<SafeTransactionDataBase>;
 }
 
 /**
  * Creates an allow list management transaction generator.
- *
- * Factory function that creates a generator for updating token pool allow lists.
  * The allow list is an access control mechanism that restricts which addresses
  * can initiate cross-chain token transfers through the pool.
  *
@@ -191,9 +192,15 @@ export function createAllowListUpdatesGenerator(
   interfaceProvider: IInterfaceProvider,
 ): AllowListUpdatesGenerator {
   return {
-    async generate(inputJson: string, tokenPoolAddress: string): Promise<SafeTransactionDataBase> {
-      if (!ethers.isAddress(tokenPoolAddress)) {
-        throw new AllowListUpdatesError('Invalid token pool address');
+    async generate(
+      inputJson: string,
+      targetAddress: string,
+      useHooks: boolean = false,
+    ): Promise<SafeTransactionDataBase> {
+      if (!ethers.isAddress(targetAddress)) {
+        throw new AllowListUpdatesError(
+          useHooks ? 'Invalid hooks contract address' : 'Invalid token pool address',
+        );
       }
 
       // Parse and validate input
@@ -210,27 +217,30 @@ export function createAllowListUpdatesGenerator(
       });
 
       try {
-        const poolInterface = interfaceProvider.getTokenPoolInterface();
+        const contractInterface = useHooks
+          ? interfaceProvider.getAdvancedPoolHooksInterface()
+          : interfaceProvider.getTokenPoolV1Interface();
 
-        const data = poolInterface.encodeFunctionData('applyAllowListUpdates', [
+        const data = contractInterface.encodeFunctionData('applyAllowListUpdates', [
           parsedInput.removes,
           parsedInput.adds,
         ]);
 
         logger.info('Successfully generated allow list updates transaction', {
-          tokenPoolAddress,
+          targetAddress,
+          useHooks,
           removes: parsedInput.removes,
           adds: parsedInput.adds,
         });
 
         return {
-          to: tokenPoolAddress,
+          to: targetAddress,
           value: DEFAULTS.TRANSACTION_VALUE,
           data,
           operation: SafeOperationType.Call,
         };
       } catch (error) {
-        logError(error, 'generate allow list updates transaction', { tokenPoolAddress });
+        logError(error, 'generate allow list updates transaction', { targetAddress });
         throw error instanceof Error
           ? new AllowListUpdatesError(
               'Failed to generate allow list updates transaction',

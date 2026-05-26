@@ -268,8 +268,8 @@ export function createAllowListFormatter(
       input: AllowListUpdatesInput,
       metadata: SafeAllowListMetadata,
     ): SafeTransactionBuilderJSON {
-      const removesCount = input.removes.length;
-      const addsCount = input.adds.length;
+      const removesCount = (input.removes ?? []).length;
+      const addsCount = (input.adds ?? []).length;
 
       let description = 'Update allow list for token pool: ';
       if (removesCount > 0 && addsCount > 0) {
@@ -287,7 +287,9 @@ export function createAllowListFormatter(
         metadata,
         name: 'Update Token Pool Allow List',
         description,
-        contractInterface: interfaceProvider.getTokenPoolInterface(),
+        contractInterface: metadata.useHooks
+          ? interfaceProvider.getAdvancedPoolHooksInterface()
+          : interfaceProvider.getTokenPoolV1Interface(),
         functionName: 'applyAllowListUpdates',
       });
     },

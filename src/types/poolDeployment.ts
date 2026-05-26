@@ -114,6 +114,9 @@ export const remoteChainConfigSchema = z.object({
   /** Risk Management Network proxy address on remote chain */
   remoteRMNProxy: z.string(),
 
+  /** Lock box address on remote chain (zero address for BurnMint pools) */
+  remoteLockBox: z.string(),
+
   /** Token decimals on remote chain (may differ from local) */
   remoteTokenDecimals: z.number(),
 });
@@ -272,6 +275,14 @@ export const poolDeploymentParamsSchema = z.object({
 
   /** Pool type determining transfer behavior */
   poolType: poolTypeSchema,
+
+  /** Lock box address for LockReleaseTokenPool (zero address if omitted) */
+  lockBox: z
+    .string()
+    .refine((address: string): boolean => ethers.isAddress(address), {
+      message: 'Invalid Ethereum address format for lockBox',
+    })
+    .optional(),
 });
 
 /**

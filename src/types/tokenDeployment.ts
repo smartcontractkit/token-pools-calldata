@@ -2,19 +2,19 @@
  * @fileoverview Type definitions and validation schemas for token deployment operations.
  *
  * This module defines the input parameters and validation rules for deploying a new
- * BurnMintERC20 token and its associated TokenPool via the TokenPoolFactory. Uses Zod
+ * CrossChainToken and its associated TokenPool via the TokenPoolFactory. Uses Zod
  * for runtime type validation and TypeScript type inference.
  *
  * @module types/tokenDeployment
  */
 
 import { z } from 'zod';
-import { remoteTokenPoolInfoSchema } from './poolDeployment';
+import { remoteTokenPoolInfoSchema, poolTypeSchema } from './poolDeployment';
 
 /**
  * Zod validation schema for token deployment parameters.
  *
- * Defines the structure and validation rules for deploying a new BurnMintERC20 token
+ * Defines the structure and validation rules for deploying a new CrossChainToken
  * with an associated TokenPool. All fields are validated at runtime using Zod.
  *
  * @remarks
@@ -126,6 +126,9 @@ export const tokenDeploymentParamsSchema = z.object({
 
   /** Initial mint amount in wei as string - tokens minted to deployer */
   preMint: z.string(),
+
+  /** Pool type for the deployed pool — defaults to BurnMintTokenPool */
+  poolType: poolTypeSchema.optional().default('BurnMintTokenPool'),
 
   /** Optional array of remote chain pool configurations - defaults to empty array */
   remoteTokenPools: z.array(remoteTokenPoolInfoSchema).optional().default([]),

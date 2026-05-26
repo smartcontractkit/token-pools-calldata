@@ -43,6 +43,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -62,12 +63,14 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.zero,
+        VALID_ADDRESSES.safe,
       );
 
       const result2 = await generator.generate(
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result1);
@@ -93,12 +96,14 @@ describe('PoolDeploymentGenerator', () => {
         inputJson1,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       const result2 = await generator.generate(
         inputJson2,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result1);
@@ -118,6 +123,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -136,6 +142,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -153,6 +160,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -172,6 +180,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -181,7 +190,12 @@ describe('PoolDeploymentGenerator', () => {
   describe('Error Handling', () => {
     it('should throw error for invalid JSON', async () => {
       await expect(
-        generator.generate('invalid json', VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          'invalid json',
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -192,7 +206,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, 'invalid-address', VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          'invalid-address',
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -204,7 +223,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -215,7 +239,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -226,7 +255,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -237,7 +271,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -248,7 +287,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -260,7 +304,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, VALID_SALTS.sequential),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
   });
@@ -278,6 +327,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -294,6 +344,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -316,12 +367,14 @@ describe('PoolDeploymentGenerator', () => {
         inputJsonBurnMint,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       const resultLockRelease = await generator.generate(
         inputJsonLockRelease,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(resultBurnMint);
@@ -338,7 +391,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, INVALID_SALTS.tooShort),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          INVALID_SALTS.tooShort,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -349,7 +407,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, INVALID_SALTS.tooLong),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          INVALID_SALTS.tooLong,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -360,7 +423,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, INVALID_SALTS.notHex),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          INVALID_SALTS.notHex,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -371,7 +439,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, INVALID_SALTS.missing0x),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          INVALID_SALTS.missing0x,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -381,9 +454,9 @@ describe('PoolDeploymentGenerator', () => {
         poolType: 'BurnMintTokenPool',
       });
 
-      await expect(generator.generate(inputJson, VALID_ADDRESSES.deployer, '')).rejects.toThrow(
-        /required/i,
-      );
+      await expect(
+        generator.generate(inputJson, VALID_ADDRESSES.deployer, '', VALID_ADDRESSES.safe),
+      ).rejects.toThrow(/required/i);
     });
 
     it('should reject undefined salt', async () => {
@@ -393,7 +466,12 @@ describe('PoolDeploymentGenerator', () => {
       });
 
       await expect(
-        generator.generate(inputJson, VALID_ADDRESSES.deployer, undefined as unknown as string),
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          undefined as unknown as string,
+          VALID_ADDRESSES.safe,
+        ),
       ).rejects.toThrow();
     });
 
@@ -407,6 +485,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.zero,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);
@@ -422,6 +501,7 @@ describe('PoolDeploymentGenerator', () => {
         inputJson,
         VALID_ADDRESSES.deployer,
         VALID_SALTS.random,
+        VALID_ADDRESSES.safe,
       );
 
       expectValidTransaction(result);

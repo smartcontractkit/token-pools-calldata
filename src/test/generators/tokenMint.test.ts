@@ -13,7 +13,7 @@ import {
   expectValidTransaction,
   expectValidCalldata,
 } from '../helpers';
-import { FactoryBurnMintERC20__factory } from '../../typechain';
+import { CrossChainToken__factory } from '../../typechain';
 
 describe('TokenMintGenerator', () => {
   let generator: ReturnType<typeof createTokenMintGenerator>;
@@ -22,9 +22,9 @@ describe('TokenMintGenerator', () => {
 
   beforeEach(() => {
     mockLogger = createMockLogger();
-    const tokenInterface = FactoryBurnMintERC20__factory.createInterface();
+    const tokenInterface = CrossChainToken__factory.createInterface();
     mockInterfaceProvider = createMockInterfaceProvider({
-      BurnMintERC20: tokenInterface,
+      CrossChainToken: tokenInterface,
     });
 
     generator = createTokenMintGenerator(mockLogger, mockInterfaceProvider);

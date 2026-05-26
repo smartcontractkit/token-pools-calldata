@@ -77,6 +77,7 @@ describe('AcceptOwnershipGenerator', () => {
 
       expect(mockLogger.info).toHaveBeenCalledWith('Generating accept ownership transaction', {
         contractAddress: VALID_ADDRESSES.pool,
+        method: 'ownable',
       });
       expect(mockLogger.info).toHaveBeenCalledWith(
         'Successfully generated accept ownership transaction',

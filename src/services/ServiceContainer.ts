@@ -48,6 +48,14 @@ import {
   createTokenAdminRegistryGenerator,
   TokenAdminRegistryGenerator,
 } from '../generators/tokenAdminRegistry';
+import {
+  createFinalityConfigGenerator,
+  FinalityConfigGenerator,
+} from '../generators/finalityConfig';
+import {
+  createUpdateAdvancedPoolHooksGenerator,
+  UpdateAdvancedPoolHooksGenerator,
+} from '../generators/updateAdvancedPoolHooks';
 
 // Formatter factories
 import {
@@ -84,6 +92,14 @@ import {
   createTokenAdminRegistryFormatter,
   TokenAdminRegistryFormatter,
 } from '../formatters/tokenAdminRegistryFormatter';
+import {
+  createFinalityConfigFormatter,
+  FinalityConfigFormatter,
+} from '../formatters/finalityConfigFormatter';
+import {
+  createUpdateAdvancedPoolHooksFormatter,
+  UpdateAdvancedPoolHooksFormatter,
+} from '../formatters/updateAdvancedPoolHooksFormatter';
 
 // Services
 import {
@@ -131,6 +147,8 @@ export interface ServiceContainer {
   acceptOwnershipGenerator: AcceptOwnershipGenerator;
   registerAdminGenerator: RegisterAdminGenerator;
   tokenAdminRegistryGenerator: TokenAdminRegistryGenerator;
+  finalityConfigGenerator: FinalityConfigGenerator;
+  updateAdvancedPoolHooksGenerator: UpdateAdvancedPoolHooksGenerator;
 
   // Formatters
   chainUpdateFormatter: ChainUpdateFormatter;
@@ -143,6 +161,8 @@ export interface ServiceContainer {
   acceptOwnershipFormatter: AcceptOwnershipFormatter;
   registerAdminFormatter: RegisterAdminFormatter;
   tokenAdminRegistryFormatter: TokenAdminRegistryFormatter;
+  finalityConfigFormatter: FinalityConfigFormatter;
+  updateAdvancedPoolHooksFormatter: UpdateAdvancedPoolHooksFormatter;
 
   // Services
   transactionService: TransactionService;
@@ -203,6 +223,11 @@ export function createServiceContainer(): ServiceContainer {
   const acceptOwnershipGenerator = createAcceptOwnershipGenerator(logger);
   const registerAdminGenerator = createRegisterAdminGenerator(logger, interfaceProvider);
   const tokenAdminRegistryGenerator = createTokenAdminRegistryGenerator(logger, interfaceProvider);
+  const finalityConfigGenerator = createFinalityConfigGenerator(logger, interfaceProvider);
+  const updateAdvancedPoolHooksGenerator = createUpdateAdvancedPoolHooksGenerator(
+    logger,
+    interfaceProvider,
+  );
 
   // Step 3: Create formatters
   const chainUpdateFormatter = createChainUpdateFormatter(interfaceProvider);
@@ -215,6 +240,9 @@ export function createServiceContainer(): ServiceContainer {
   const acceptOwnershipFormatter = createAcceptOwnershipFormatter();
   const registerAdminFormatter = createRegisterAdminFormatter(interfaceProvider);
   const tokenAdminRegistryFormatter = createTokenAdminRegistryFormatter(interfaceProvider);
+  const finalityConfigFormatter = createFinalityConfigFormatter(interfaceProvider);
+  const updateAdvancedPoolHooksFormatter =
+    createUpdateAdvancedPoolHooksFormatter(interfaceProvider);
 
   // Step 4: Create TransactionService with all dependencies
   const transactionServiceDeps: TransactionServiceDependencies = {
@@ -228,6 +256,8 @@ export function createServiceContainer(): ServiceContainer {
     acceptOwnershipGenerator,
     registerAdminGenerator,
     tokenAdminRegistryGenerator,
+    finalityConfigGenerator,
+    updateAdvancedPoolHooksGenerator,
     chainUpdateFormatter,
     tokenDeploymentFormatter,
     poolDeploymentFormatter,
@@ -238,6 +268,8 @@ export function createServiceContainer(): ServiceContainer {
     acceptOwnershipFormatter,
     registerAdminFormatter,
     tokenAdminRegistryFormatter,
+    finalityConfigFormatter,
+    updateAdvancedPoolHooksFormatter,
   };
   const transactionService = createTransactionService(transactionServiceDeps);
 
@@ -259,6 +291,8 @@ export function createServiceContainer(): ServiceContainer {
     acceptOwnershipGenerator,
     registerAdminGenerator,
     tokenAdminRegistryGenerator,
+    finalityConfigGenerator,
+    updateAdvancedPoolHooksGenerator,
 
     // Formatters
     chainUpdateFormatter,
@@ -271,6 +305,8 @@ export function createServiceContainer(): ServiceContainer {
     acceptOwnershipFormatter,
     registerAdminFormatter,
     tokenAdminRegistryFormatter,
+    finalityConfigFormatter,
+    updateAdvancedPoolHooksFormatter,
 
     // Services
     transactionService,

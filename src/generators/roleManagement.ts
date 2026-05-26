@@ -1,8 +1,8 @@
 /**
- * @fileoverview Role management transaction generator for BurnMintERC20 tokens.
+ * @fileoverview Role management transaction generator for CrossChainToken contracts.
  *
  * This module generates transactions for granting and revoking MINTER_ROLE and BURNER_ROLE
- * on BurnMintERC20 token contracts. Essential for configuring token pool permissions and
+ * on CrossChainToken contracts. Essential for configuring token pool permissions and
  * enabling cross-chain token transfers with BurnMintTokenPool contracts.
  *
  * @module generators/roleManagement
@@ -17,34 +17,37 @@ import { executeAsync, logError } from '../errors/AsyncErrorHandler';
 import { ILogger, IInterfaceProvider } from '../interfaces';
 
 /**
- * Mapping of role operations to BurnMintERC20 contract function names.
+ * Mapping of role operations to CrossChainToken contract function names.
  *
  * This constant maps role management operations to their corresponding contract functions,
  * enabling type-safe function name resolution during transaction generation.
  *
  * @remarks
  * Grant operations:
- * - `grantMintRole`: Grants MINTER_ROLE to an address
- * - `grantBurnRole`: Grants BURNER_ROLE to an address
- * - `grantMintAndBurnRoles`: Grants both roles in a single transaction (gas efficient)
+ * - `grantRole(MINTER_ROLE, address)`: Grants MINTER_ROLE to an address
+ * - `grantRole(BURNER_ROLE, address)`: Grants BURNER_ROLE to an address
+ * - `grantMintAndBurnRoles(address)`: Grants both roles in a single transaction (gas efficient)
  *
  * Revoke operations:
- * - `revokeMintRole`: Revokes MINTER_ROLE from an address
- * - `revokeBurnRole`: Revokes BURNER_ROLE from an address
+ * - `revokeRole(MINTER_ROLE, address)`: Revokes MINTER_ROLE from an address
+ * - `revokeRole(BURNER_ROLE, address)`: Revokes BURNER_ROLE from an address
  * - Note: No combined revoke function exists; must call both separately for "both"
  *
  * @internal
  */
+const MINTER_ROLE = ethers.id('MINTER_ROLE');
+const BURNER_ROLE = ethers.id('BURNER_ROLE');
+
 const ROLE_FUNCTION_NAMES = {
-  grantMint: 'grantMintRole',
-  grantBurn: 'grantBurnRole',
+  grantMint: 'grantRole',
+  grantBurn: 'grantRole',
   grantBoth: 'grantMintAndBurnRoles',
-  revokeMint: 'revokeMintRole',
-  revokeBurn: 'revokeBurnRole',
+  revokeMint: 'revokeRole',
+  revokeBurn: 'revokeRole',
 } as const;
 
 /**
- * Type representing valid BurnMintERC20 role management function names.
+ * Type representing valid CrossChainToken role management function names.
  *
  * Derived from {@link ROLE_FUNCTION_NAMES} to ensure type safety and consistency
  * between the mapping and actual contract function calls.
@@ -91,7 +94,7 @@ export interface RoleManagementTransactionResult {
  * Generator interface for token role management transactions.
  *
  * Generates transactions for granting and revoking MINTER_ROLE and BURNER_ROLE on
- * BurnMintERC20 token contracts. Essential for configuring permissions before token
+ * CrossChainToken contracts. Essential for configuring permissions before token
  * minting/burning and enabling cross-chain transfers with BurnMintTokenPool.
  *
  * @remarks
@@ -104,10 +107,10 @@ export interface RoleManagementTransactionResult {
  */
 export interface RoleManagementGenerator {
   /**
-   * Generates role management transaction(s) for a BurnMintERC20 token.
+   * Generates role management transaction(s) for a CrossChainToken contract.
    *
    * @param inputJson - JSON string containing role management parameters
-   * @param tokenAddress - Address of the BurnMintERC20 token contract
+   * @param tokenAddress - Address of the CrossChainToken contract
    *
    * @returns Result containing one or more transactions and their function names
    *
@@ -123,11 +126,11 @@ export interface RoleManagementGenerator {
  * Creates a role management transaction generator.
  *
  * Factory function that creates a generator for granting and revoking MINTER_ROLE and
- * BURNER_ROLE on BurnMintERC20 token contracts. Supports granting/revoking individual
+ * BURNER_ROLE on CrossChainToken contracts. Supports granting/revoking individual
  * roles or both roles simultaneously.
  *
  * @param logger - Logger instance for operation logging and debugging
- * @param interfaceProvider - Provider for contract ABI interfaces (BurnMintERC20)
+ * @param interfaceProvider - Provider for contract ABI interfaces (CrossChainToken)
  *
  * @returns Generator instance implementing {@link RoleManagementGenerator} interface
  *
@@ -190,7 +193,7 @@ export interface RoleManagementGenerator {
  *
  * const result = await generator.generate(inputJson, tokenAddress);
  * console.log(result.transactions.length);  // 1
- * console.log(result.functionNames);        // ['grantMintRole']
+ * console.log(result.functionNames);        // ['grantRole']
  * ```
  *
  * @example
@@ -204,7 +207,7 @@ export interface RoleManagementGenerator {
  *
  * const result = await generator.generate(inputJson, tokenAddress);
  * console.log(result.transactions.length);  // 2 (separate calls required)
- * console.log(result.functionNames);        // ['revokeMintRole', 'revokeBurnRole']
+ * console.log(result.functionNames);        // ['revokeRole', 'revokeRole']
  *
  * // Both transactions must be executed (can be batched in Safe)
  * ```
@@ -274,7 +277,7 @@ export function createRoleManagementGenerator(
       });
 
       try {
-        const tokenInterface = interfaceProvider.getFactoryBurnMintERC20Interface();
+        const tokenInterface = interfaceProvider.getCrossChainTokenInterface();
         const transactions: SafeTransactionDataBase[] = [];
         const functionNames: RoleFunctionName[] = [];
 
@@ -287,11 +290,17 @@ export function createRoleManagementGenerator(
           switch (parsedInput.roleType) {
             case 'mint':
               functionName = ROLE_FUNCTION_NAMES.grantMint;
-              data = tokenInterface.encodeFunctionData(functionName, [parsedInput.pool]);
+              data = tokenInterface.encodeFunctionData(functionName, [
+                MINTER_ROLE,
+                parsedInput.pool,
+              ]);
               break;
             case 'burn':
               functionName = ROLE_FUNCTION_NAMES.grantBurn;
-              data = tokenInterface.encodeFunctionData(functionName, [parsedInput.pool]);
+              data = tokenInterface.encodeFunctionData(functionName, [
+                BURNER_ROLE,
+                parsedInput.pool,
+              ]);
               break;
             case 'both':
             default:
@@ -311,7 +320,10 @@ export function createRoleManagementGenerator(
           // Revoke operations: must call separate functions for 'both'
           if (parsedInput.roleType === 'mint' || parsedInput.roleType === 'both') {
             const functionName = ROLE_FUNCTION_NAMES.revokeMint;
-            const data = tokenInterface.encodeFunctionData(functionName, [parsedInput.pool]);
+            const data = tokenInterface.encodeFunctionData(functionName, [
+              MINTER_ROLE,
+              parsedInput.pool,
+            ]);
             transactions.push({
               to: tokenAddress,
               value: DEFAULTS.TRANSACTION_VALUE,
@@ -323,7 +335,10 @@ export function createRoleManagementGenerator(
 
           if (parsedInput.roleType === 'burn' || parsedInput.roleType === 'both') {
             const functionName = ROLE_FUNCTION_NAMES.revokeBurn;
-            const data = tokenInterface.encodeFunctionData(functionName, [parsedInput.pool]);
+            const data = tokenInterface.encodeFunctionData(functionName, [
+              BURNER_ROLE,
+              parsedInput.pool,
+            ]);
             transactions.push({
               to: tokenAddress,
               value: DEFAULTS.TRANSACTION_VALUE,

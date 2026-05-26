@@ -5,7 +5,7 @@
  * - Token minting operations (requires minter role)
  * - Role management (granting/revoking mint and burn roles)
  *
- * These operations are performed on FactoryBurnMintERC20 tokens after deployment.
+ * These operations are performed on CrossChainToken tokens after deployment.
  * Role management is essential for enabling TokenPools to mint and burn tokens during
  * cross-chain transfers.
  *
@@ -90,7 +90,7 @@ export const mintParamsSchema = z.object({
 /**
  * Zod schema for role type selection.
  *
- * Defines which role(s) to grant or revoke on a BurnMintERC20 token contract.
+ * Defines which role(s) to grant or revoke on a CrossChainToken contract.
  *
  * @remarks
  * Role Types:
@@ -145,7 +145,7 @@ export const actionTypeSchema = z.enum(['grant', 'revoke']);
  * Zod schema for role management parameters.
  *
  * Defines the parameters for granting or revoking mint and burn roles on a
- * BurnMintERC20 token contract. Used to authorize TokenPools or other addresses
+ * CrossChainToken contract. Used to authorize TokenPools or other addresses
  * to mint and burn tokens.
  *
  * @remarks

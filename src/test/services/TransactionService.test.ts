@@ -25,6 +25,10 @@ import type { RegisterAdminGenerator } from '../../generators/registerAdmin';
 import type { RegisterAdminFormatter } from '../../formatters/registerAdminFormatter';
 import type { TokenAdminRegistryGenerator } from '../../generators/tokenAdminRegistry';
 import type { TokenAdminRegistryFormatter } from '../../formatters/tokenAdminRegistryFormatter';
+import type { FinalityConfigGenerator } from '../../generators/finalityConfig';
+import type { FinalityConfigFormatter } from '../../formatters/finalityConfigFormatter';
+import type { UpdateAdvancedPoolHooksGenerator } from '../../generators/updateAdvancedPoolHooks';
+import type { UpdateAdvancedPoolHooksFormatter } from '../../formatters/updateAdvancedPoolHooksFormatter';
 
 describe('TransactionService', () => {
   let service: TransactionService;
@@ -111,6 +115,22 @@ describe('TransactionService', () => {
     format: jest.fn(),
   };
 
+  const mockFinalityConfigGenerator: jest.Mocked<FinalityConfigGenerator> = {
+    generate: jest.fn(),
+  };
+
+  const mockFinalityConfigFormatter: jest.Mocked<FinalityConfigFormatter> = {
+    format: jest.fn(),
+  };
+
+  const mockUpdateAdvancedPoolHooksGenerator: jest.Mocked<UpdateAdvancedPoolHooksGenerator> = {
+    generate: jest.fn(),
+  };
+
+  const mockUpdateAdvancedPoolHooksFormatter: jest.Mocked<UpdateAdvancedPoolHooksFormatter> = {
+    format: jest.fn(),
+  };
+
   const mockTransaction = {
     to: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
     value: '0',
@@ -162,6 +182,10 @@ describe('TransactionService', () => {
       acceptOwnershipFormatter: mockAcceptOwnershipFormatter,
       registerAdminFormatter: mockRegisterAdminFormatter,
       tokenAdminRegistryFormatter: mockTokenAdminRegistryFormatter,
+      finalityConfigGenerator: mockFinalityConfigGenerator,
+      finalityConfigFormatter: mockFinalityConfigFormatter,
+      updateAdvancedPoolHooksGenerator: mockUpdateAdvancedPoolHooksGenerator,
+      updateAdvancedPoolHooksFormatter: mockUpdateAdvancedPoolHooksFormatter,
     });
   });
 
@@ -267,6 +291,7 @@ describe('TransactionService', () => {
         inputJson,
         '0x17d8a409fe2cef2d3808bcb61f14abeffc28876e',
         '0x0000000000000000000000000000000000000000000000000000000000000001',
+        '0x5419c6d83473d1c653e7b51e8568fafedce94f01',
       );
 
       expect(result.transaction).toEqual(mockTransaction);
@@ -287,6 +312,7 @@ describe('TransactionService', () => {
         inputJson,
         '0x17d8a409fe2cef2d3808bcb61f14abeffc28876e',
         '0x0000000000000000000000000000000000000000000000000000000000000001',
+        '0x5419c6d83473d1c653e7b51e8568fafedce94f01',
         metadata,
       );
 
@@ -408,12 +434,14 @@ describe('TransactionService', () => {
         chainId: '11155111',
         safeAddress: '0x5419c6d83473d1c653e7b51e8568fafedce94f01',
         ownerAddress: '0x0000000000000000000000000000000000000000',
-        tokenPoolAddress: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
+        contractAddress: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
+        useHooks: false,
       };
 
       const result = await service.generateAllowListUpdates(
         inputJson,
         '0x779877A7B0D9E8603169DdbD7836e478b4624789',
+        false,
         metadata,
       );
 
@@ -530,6 +558,10 @@ describe('TransactionService', () => {
         acceptOwnershipFormatter: mockAcceptOwnershipFormatter,
         registerAdminFormatter: mockRegisterAdminFormatter,
         tokenAdminRegistryFormatter: mockTokenAdminRegistryFormatter,
+        finalityConfigGenerator: mockFinalityConfigGenerator,
+        finalityConfigFormatter: mockFinalityConfigFormatter,
+        updateAdvancedPoolHooksGenerator: mockUpdateAdvancedPoolHooksGenerator,
+        updateAdvancedPoolHooksFormatter: mockUpdateAdvancedPoolHooksFormatter,
       });
 
       expect(service).toBeInstanceOf(TransactionService);

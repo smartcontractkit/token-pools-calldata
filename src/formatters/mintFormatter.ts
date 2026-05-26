@@ -2,7 +2,7 @@
  * @fileoverview Safe Transaction Builder JSON formatter for token minting transactions.
  *
  * This module formats token minting transaction data into Safe Transaction Builder
- * JSON format. Handles BurnMintERC20 token minting with receiver address and amount
+ * JSON format. Handles CrossChainToken minting with receiver address and amount
  * validation, providing user-friendly metadata for Safe UI display.
  *
  * @module formatters/mintFormatter
@@ -21,7 +21,7 @@ import { buildSafeTransactionJson } from '../utils/safeJsonBuilder';
  * and amount), and descriptive metadata for UI display.
  *
  * @remarks
- * The formatter extracts the `mint` method fragment from the BurnMintERC20 interface
+ * The formatter extracts the `mint` method fragment from the CrossChainToken interface
  * and builds a complete Safe JSON structure with human-readable descriptions including
  * the mint amount and receiver address.
  *
@@ -51,16 +51,16 @@ export interface MintFormatter {
  * Creates a token minting transaction formatter.
  *
  * Factory function that creates a formatter for converting token minting transactions
- * into Safe Transaction Builder JSON format. Works with BurnMintERC20 tokens that have
+ * into Safe Transaction Builder JSON format. Works with CrossChainToken contracts that have
  * the MINTER_ROLE permission system.
  *
- * @param interfaceProvider - Provider for contract ABI interfaces (BurnMintERC20)
+ * @param interfaceProvider - Provider for contract ABI interfaces (CrossChainToken)
  *
  * @returns Formatter instance implementing {@link MintFormatter} interface
  *
  * @remarks
  * The formatter:
- * 1. Extracts the `mint` method fragment from BurnMintERC20 interface
+ * 1. Extracts the `mint` method fragment from CrossChainToken interface
  * 2. Builds descriptive transaction name ("Mint Tokens")
  * 3. Creates human-readable description showing amount and receiver
  * 4. Includes contract method signature with input types
@@ -232,7 +232,7 @@ export function createMintFormatter(interfaceProvider: IInterfaceProvider): Mint
         metadata,
         name: 'Mint Tokens',
         description: `Mint ${params.amount} tokens to ${params.receiver}`,
-        contractInterface: interfaceProvider.getFactoryBurnMintERC20Interface(),
+        contractInterface: interfaceProvider.getCrossChainTokenInterface(),
         functionName: 'mint',
       });
     },

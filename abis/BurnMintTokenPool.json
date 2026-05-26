@@ -13,9 +13,9 @@
         "internalType": "uint8"
       },
       {
-        "name": "allowlist",
-        "type": "address[]",
-        "internalType": "address[]"
+        "name": "advancedPoolHooks",
+        "type": "address",
+        "internalType": "address"
       },
       {
         "name": "rmnProxy",
@@ -50,24 +50,6 @@
         "name": "remotePoolAddress",
         "type": "bytes",
         "internalType": "bytes"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "applyAllowListUpdates",
-    "inputs": [
-      {
-        "name": "removes",
-        "type": "address[]",
-        "internalType": "address[]"
-      },
-      {
-        "name": "adds",
-        "type": "address[]",
-        "internalType": "address[]"
       }
     ],
     "outputs": [],
@@ -154,43 +136,147 @@
   },
   {
     "type": "function",
-    "name": "getAllowList",
+    "name": "applyTokenTransferFeeConfigUpdates",
+    "inputs": [
+      {
+        "name": "tokenTransferFeeConfigArgs",
+        "type": "tuple[]",
+        "internalType": "struct TokenPool.TokenTransferFeeConfigArgs[]",
+        "components": [
+          {
+            "name": "destChainSelector",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "tokenTransferFeeConfig",
+            "type": "tuple",
+            "internalType": "struct IPoolV2.TokenTransferFeeConfig",
+            "components": [
+              {
+                "name": "destGasOverhead",
+                "type": "uint32",
+                "internalType": "uint32"
+              },
+              {
+                "name": "destBytesOverhead",
+                "type": "uint32",
+                "internalType": "uint32"
+              },
+              {
+                "name": "finalityFeeUSDCents",
+                "type": "uint32",
+                "internalType": "uint32"
+              },
+              {
+                "name": "fastFinalityFeeUSDCents",
+                "type": "uint32",
+                "internalType": "uint32"
+              },
+              {
+                "name": "finalityTransferFeeBps",
+                "type": "uint16",
+                "internalType": "uint16"
+              },
+              {
+                "name": "fastFinalityTransferFeeBps",
+                "type": "uint16",
+                "internalType": "uint16"
+              },
+              {
+                "name": "isEnabled",
+                "type": "bool",
+                "internalType": "bool"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "disableTokenTransferFeeConfigs",
+        "type": "uint64[]",
+        "internalType": "uint64[]"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "getAdvancedPoolHooks",
     "inputs": [],
     "outputs": [
       {
-        "name": "",
-        "type": "address[]",
-        "internalType": "address[]"
+        "name": "advancedPoolHook",
+        "type": "address",
+        "internalType": "contract IAdvancedPoolHooks"
       }
     ],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "getAllowListEnabled",
+    "name": "getAllowedFinalityConfig",
     "inputs": [],
     "outputs": [
       {
-        "name": "",
+        "name": "allowedFinality",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getCurrentRateLimiterState",
+    "inputs": [
+      {
+        "name": "remoteChainSelector",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "fastFinality",
         "type": "bool",
         "internalType": "bool"
       }
     ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "getCurrentInboundRateLimiterState",
-    "inputs": [
-      {
-        "name": "remoteChainSelector",
-        "type": "uint64",
-        "internalType": "uint64"
-      }
-    ],
     "outputs": [
       {
-        "name": "",
+        "name": "outboundRateLimiterState",
+        "type": "tuple",
+        "internalType": "struct RateLimiter.TokenBucket",
+        "components": [
+          {
+            "name": "tokens",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "lastUpdated",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "isEnabled",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "capacity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "rate",
+            "type": "uint128",
+            "internalType": "uint128"
+          }
+        ]
+      },
+      {
+        "name": "inboundRateLimiterState",
         "type": "tuple",
         "internalType": "struct RateLimiter.TokenBucket",
         "components": [
@@ -226,59 +312,87 @@
   },
   {
     "type": "function",
-    "name": "getCurrentOutboundRateLimiterState",
-    "inputs": [
-      {
-        "name": "remoteChainSelector",
-        "type": "uint64",
-        "internalType": "uint64"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "tuple",
-        "internalType": "struct RateLimiter.TokenBucket",
-        "components": [
-          {
-            "name": "tokens",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "lastUpdated",
-            "type": "uint32",
-            "internalType": "uint32"
-          },
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "getRateLimitAdmin",
+    "name": "getDynamicConfig",
     "inputs": [],
     "outputs": [
+      {
+        "name": "router",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "rateLimitAdmin",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "feeAdmin",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getFee",
+    "inputs": [
       {
         "name": "",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "destChainSelector",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "requestedFinalityConfig",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
+        "name": "",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "feeUSDCents",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "destGasOverhead",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "destBytesOverhead",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "tokenFeeBps",
+        "type": "uint16",
+        "internalType": "uint16"
+      },
+      {
+        "name": "isEnabled",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -323,24 +437,55 @@
   },
   {
     "type": "function",
-    "name": "getRmnProxy",
-    "inputs": [],
-    "outputs": [
+    "name": "getRequiredCCVs",
+    "inputs": [
       {
-        "name": "rmnProxy",
+        "name": "localToken",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "remoteChainSelector",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "sourceDenominatedAmount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "requestedFinalityConfig",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
+        "name": "extraData",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "direction",
+        "type": "uint8",
+        "internalType": "enum IPoolV2.MessageDirection"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "requiredCCVs",
+        "type": "address[]",
+        "internalType": "address[]"
       }
     ],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "getRouter",
+    "name": "getRmnProxy",
     "inputs": [],
     "outputs": [
       {
-        "name": "router",
+        "name": "rmnProxy",
         "type": "address",
         "internalType": "address"
       }
@@ -382,6 +527,77 @@
         "name": "decimals",
         "type": "uint8",
         "internalType": "uint8"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getTokenTransferFeeConfig",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "destChainSelector",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
+        "name": "",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "feeConfig",
+        "type": "tuple",
+        "internalType": "struct IPoolV2.TokenTransferFeeConfig",
+        "components": [
+          {
+            "name": "destGasOverhead",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "destBytesOverhead",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "finalityFeeUSDCents",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "fastFinalityFeeUSDCents",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "finalityTransferFeeBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "fastFinalityTransferFeeBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "isEnabled",
+            "type": "bool",
+            "internalType": "bool"
+          }
+        ]
       }
     ],
     "stateMutability": "view"
@@ -487,7 +703,7 @@
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "lockOrBurnOutV1",
         "type": "tuple",
         "internalType": "struct Pool.LockOrBurnOutV1",
         "components": [
@@ -508,6 +724,79 @@
   },
   {
     "type": "function",
+    "name": "lockOrBurn",
+    "inputs": [
+      {
+        "name": "lockOrBurnIn",
+        "type": "tuple",
+        "internalType": "struct Pool.LockOrBurnInV1",
+        "components": [
+          {
+            "name": "receiver",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "remoteChainSelector",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "originalSender",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "amount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "localToken",
+            "type": "address",
+            "internalType": "address"
+          }
+        ]
+      },
+      {
+        "name": "requestedFinalityConfig",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
+        "name": "tokenArgs",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Pool.LockOrBurnOutV1",
+        "components": [
+          {
+            "name": "destTokenAddress",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "destPoolData",
+            "type": "bytes",
+            "internalType": "bytes"
+          }
+        ]
+      },
+      {
+        "name": "destTokenAmount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "owner",
     "inputs": [],
     "outputs": [
@@ -518,6 +807,79 @@
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "releaseOrMint",
+    "inputs": [
+      {
+        "name": "releaseOrMintIn",
+        "type": "tuple",
+        "internalType": "struct Pool.ReleaseOrMintInV1",
+        "components": [
+          {
+            "name": "originalSender",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "remoteChainSelector",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "receiver",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "sourceDenominatedAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "localToken",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "sourcePoolAddress",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "sourcePoolData",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "offchainTokenData",
+            "type": "bytes",
+            "internalType": "bytes"
+          }
+        ]
+      },
+      {
+        "name": "requestedFinalityConfig",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Pool.ReleaseOrMintOutV1",
+        "components": [
+          {
+            "name": "destinationAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -607,56 +969,12 @@
   },
   {
     "type": "function",
-    "name": "setChainRateLimiterConfig",
+    "name": "setAllowedFinalityConfig",
     "inputs": [
       {
-        "name": "remoteChainSelector",
-        "type": "uint64",
-        "internalType": "uint64"
-      },
-      {
-        "name": "outboundConfig",
-        "type": "tuple",
-        "internalType": "struct RateLimiter.Config",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      },
-      {
-        "name": "inboundConfig",
-        "type": "tuple",
-        "internalType": "struct RateLimiter.Config",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
+        "name": "allowedFinality",
+        "type": "bytes4",
+        "internalType": "bytes4"
       }
     ],
     "outputs": [],
@@ -664,69 +982,22 @@
   },
   {
     "type": "function",
-    "name": "setChainRateLimiterConfigs",
+    "name": "setDynamicConfig",
     "inputs": [
       {
-        "name": "remoteChainSelectors",
-        "type": "uint64[]",
-        "internalType": "uint64[]"
+        "name": "router",
+        "type": "address",
+        "internalType": "address"
       },
-      {
-        "name": "outboundConfigs",
-        "type": "tuple[]",
-        "internalType": "struct RateLimiter.Config[]",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      },
-      {
-        "name": "inboundConfigs",
-        "type": "tuple[]",
-        "internalType": "struct RateLimiter.Config[]",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "setRateLimitAdmin",
-    "inputs": [
       {
         "name": "rateLimitAdmin",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "feeAdmin",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -734,12 +1005,68 @@
   },
   {
     "type": "function",
-    "name": "setRouter",
+    "name": "setRateLimitConfig",
     "inputs": [
       {
-        "name": "newRouter",
-        "type": "address",
-        "internalType": "address"
+        "name": "rateLimitConfigArgs",
+        "type": "tuple[]",
+        "internalType": "struct TokenPool.RateLimitConfigArgs[]",
+        "components": [
+          {
+            "name": "remoteChainSelector",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "fastFinality",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "outboundRateLimiterConfig",
+            "type": "tuple",
+            "internalType": "struct RateLimiter.Config",
+            "components": [
+              {
+                "name": "isEnabled",
+                "type": "bool",
+                "internalType": "bool"
+              },
+              {
+                "name": "capacity",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "rate",
+                "type": "uint128",
+                "internalType": "uint128"
+              }
+            ]
+          },
+          {
+            "name": "inboundRateLimiterConfig",
+            "type": "tuple",
+            "internalType": "struct RateLimiter.Config",
+            "components": [
+              {
+                "name": "isEnabled",
+                "type": "bool",
+                "internalType": "bool"
+              },
+              {
+                "name": "capacity",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "rate",
+                "type": "uint128",
+                "internalType": "uint128"
+              }
+            ]
+          }
+        ]
       }
     ],
     "outputs": [],
@@ -762,7 +1089,7 @@
         "internalType": "bool"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -788,30 +1115,54 @@
         "internalType": "string"
       }
     ],
-    "stateMutability": "view"
+    "stateMutability": "pure"
   },
   {
-    "type": "event",
-    "name": "AllowListAdd",
+    "type": "function",
+    "name": "updateAdvancedPoolHooks",
     "inputs": [
       {
-        "name": "sender",
+        "name": "newHook",
         "type": "address",
-        "indexed": false,
+        "internalType": "contract IAdvancedPoolHooks"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawFeeTokens",
+    "inputs": [
+      {
+        "name": "feeTokens",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
         "internalType": "address"
       }
     ],
-    "anonymous": false
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "event",
-    "name": "AllowListRemove",
+    "name": "AdvancedPoolHooksUpdated",
     "inputs": [
       {
-        "name": "sender",
+        "name": "oldHook",
         "type": "address",
         "indexed": false,
-        "internalType": "address"
+        "internalType": "contract IAdvancedPoolHooks"
+      },
+      {
+        "name": "newHook",
+        "type": "address",
+        "indexed": false,
+        "internalType": "contract IAdvancedPoolHooks"
       }
     ],
     "anonymous": false
@@ -883,65 +1234,6 @@
   },
   {
     "type": "event",
-    "name": "ChainConfigured",
-    "inputs": [
-      {
-        "name": "remoteChainSelector",
-        "type": "uint64",
-        "indexed": false,
-        "internalType": "uint64"
-      },
-      {
-        "name": "outboundRateLimiterConfig",
-        "type": "tuple",
-        "indexed": false,
-        "internalType": "struct RateLimiter.Config",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      },
-      {
-        "name": "inboundRateLimiterConfig",
-        "type": "tuple",
-        "indexed": false,
-        "internalType": "struct RateLimiter.Config",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "ChainRemoved",
     "inputs": [
       {
@@ -955,30 +1247,113 @@
   },
   {
     "type": "event",
-    "name": "ConfigChanged",
+    "name": "DynamicConfigSet",
     "inputs": [
       {
-        "name": "config",
-        "type": "tuple",
+        "name": "router",
+        "type": "address",
         "indexed": false,
-        "internalType": "struct RateLimiter.Config",
-        "components": [
-          {
-            "name": "isEnabled",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "capacity",
-            "type": "uint128",
-            "internalType": "uint128"
-          },
-          {
-            "name": "rate",
-            "type": "uint128",
-            "internalType": "uint128"
-          }
-        ]
+        "internalType": "address"
+      },
+      {
+        "name": "rateLimitAdmin",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "feeAdmin",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FastFinalityInboundRateLimitConsumed",
+    "inputs": [
+      {
+        "name": "remoteChainSelector",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "token",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FastFinalityOutboundRateLimitConsumed",
+    "inputs": [
+      {
+        "name": "remoteChainSelector",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "token",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeeTokenWithdrawn",
+    "inputs": [
+      {
+        "name": "receiver",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "feeToken",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FinalityConfigSet",
+    "inputs": [
+      {
+        "name": "allowedFinality",
+        "type": "bytes4",
+        "indexed": false,
+        "internalType": "bytes4"
       }
     ],
     "anonymous": false
@@ -1104,13 +1479,65 @@
   },
   {
     "type": "event",
-    "name": "RateLimitAdminSet",
+    "name": "RateLimitConfigured",
     "inputs": [
       {
-        "name": "rateLimitAdmin",
-        "type": "address",
+        "name": "remoteChainSelector",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "fastFinality",
+        "type": "bool",
         "indexed": false,
-        "internalType": "address"
+        "internalType": "bool"
+      },
+      {
+        "name": "outboundRateLimiterConfig",
+        "type": "tuple",
+        "indexed": false,
+        "internalType": "struct RateLimiter.Config",
+        "components": [
+          {
+            "name": "isEnabled",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "capacity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "rate",
+            "type": "uint128",
+            "internalType": "uint128"
+          }
+        ]
+      },
+      {
+        "name": "inboundRateLimiterConfig",
+        "type": "tuple",
+        "indexed": false,
+        "internalType": "struct RateLimiter.Config",
+        "components": [
+          {
+            "name": "isEnabled",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "capacity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "rate",
+            "type": "uint128",
+            "internalType": "uint128"
+          }
+        ]
       }
     ],
     "anonymous": false
@@ -1192,27 +1619,72 @@
   },
   {
     "type": "event",
-    "name": "RouterUpdated",
+    "name": "TokenTransferFeeConfigDeleted",
     "inputs": [
       {
-        "name": "oldRouter",
-        "type": "address",
-        "indexed": false,
-        "internalType": "address"
-      },
-      {
-        "name": "newRouter",
-        "type": "address",
-        "indexed": false,
-        "internalType": "address"
+        "name": "destChainSelector",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
       }
     ],
     "anonymous": false
   },
   {
-    "type": "error",
-    "name": "AllowListNotEnabled",
-    "inputs": []
+    "type": "event",
+    "name": "TokenTransferFeeConfigUpdated",
+    "inputs": [
+      {
+        "name": "destChainSelector",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "tokenTransferFeeConfig",
+        "type": "tuple",
+        "indexed": false,
+        "internalType": "struct IPoolV2.TokenTransferFeeConfig",
+        "components": [
+          {
+            "name": "destGasOverhead",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "destBytesOverhead",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "finalityFeeUSDCents",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "fastFinalityFeeUSDCents",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "finalityTransferFeeBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "fastFinalityTransferFeeBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "isEnabled",
+            "type": "bool",
+            "internalType": "bool"
+          }
+        ]
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "error",
@@ -1222,6 +1694,17 @@
   {
     "type": "error",
     "name": "CallerIsNotARampOnRouter",
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "CallerIsNotOwnerOrFeeAdmin",
     "inputs": [
       {
         "name": "caller",
@@ -1363,6 +1846,22 @@
   },
   {
     "type": "error",
+    "name": "InvalidRequestedFinality",
+    "inputs": [
+      {
+        "name": "requestedFinality",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
+        "name": "allowedFinality",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidSourcePoolAddress",
     "inputs": [
       {
@@ -1385,8 +1884,25 @@
   },
   {
     "type": "error",
-    "name": "MismatchedArrayLengths",
-    "inputs": []
+    "name": "InvalidTokenTransferFeeConfig",
+    "inputs": [
+      {
+        "name": "destChainSelector",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "InvalidTransferFeeBps",
+    "inputs": [
+      {
+        "name": "bps",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
   },
   {
     "type": "error",
@@ -1453,10 +1969,21 @@
   },
   {
     "type": "error",
-    "name": "SenderNotAllowed",
+    "name": "RequestedFinalityCanOnlyHaveOneMode",
     "inputs": [
       {
-        "name": "sender",
+        "name": "encodedFinality",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SafeERC20FailedOperation",
+    "inputs": [
+      {
+        "name": "token",
         "type": "address",
         "internalType": "address"
       }
@@ -1514,6 +2041,11 @@
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ZeroAddressInvalid",
+    "inputs": []
   },
   {
     "type": "error",

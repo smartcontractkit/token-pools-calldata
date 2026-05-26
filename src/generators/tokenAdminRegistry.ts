@@ -13,7 +13,6 @@
 
 import {
   tokenAdminRegistryInputSchema,
-  TokenAdminRegistryMethod,
   TOKEN_ADMIN_REGISTRY_METHOD,
   TokenAdminRegistryInput,
 } from '../types/tokenAdminRegistry';
@@ -138,7 +137,7 @@ export function createTokenAdminRegistryGenerator(
         const registryInterface = interfaceProvider.getTokenAdminRegistryInterface();
 
         // Get the function name based on method
-        const functionName = FUNCTION_NAMES[parsedInput.method as TokenAdminRegistryMethod];
+        const functionName = FUNCTION_NAMES[parsedInput.method];
 
         // Encode the function call based on method
         let data: string;

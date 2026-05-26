@@ -243,10 +243,15 @@ export function createRateLimiterConfigGenerator(
       try {
         const poolInterface = interfaceProvider.getTokenPoolInterface();
 
-        const data = poolInterface.encodeFunctionData('setChainRateLimiterConfig', [
-          parsedInput.remoteChainSelector,
-          parsedInput.outboundConfig,
-          parsedInput.inboundConfig,
+        const data = poolInterface.encodeFunctionData('setRateLimitConfig', [
+          [
+            {
+              remoteChainSelector: parsedInput.remoteChainSelector,
+              fastFinality: false,
+              outboundRateLimiterConfig: parsedInput.outboundConfig,
+              inboundRateLimiterConfig: parsedInput.inboundConfig,
+            },
+          ],
         ]);
 
         logger.info('Successfully generated rate limiter configuration transaction', {

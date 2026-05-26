@@ -16,9 +16,11 @@ import { TokenMintGenerator } from '../generators/tokenMint';
 import { RoleManagementGenerator } from '../generators/roleManagement';
 import { AllowListUpdatesGenerator } from '../generators/allowListUpdates';
 import { RateLimiterConfigGenerator } from '../generators/rateLimiterConfig';
-import { AcceptOwnershipGenerator } from '../generators/acceptOwnership';
+import { AcceptOwnershipGenerator, AcceptOwnershipMethod } from '../generators/acceptOwnership';
 import { RegisterAdminGenerator } from '../generators/registerAdmin';
 import { TokenAdminRegistryGenerator } from '../generators/tokenAdminRegistry';
+import { FinalityConfigGenerator } from '../generators/finalityConfig';
+import { UpdateAdvancedPoolHooksGenerator } from '../generators/updateAdvancedPoolHooks';
 import { ChainUpdateFormatter } from '../formatters/chainUpdateFormatter';
 import { TokenDeploymentFormatter } from '../formatters/tokenDeploymentFormatter';
 import { PoolDeploymentFormatter } from '../formatters/poolDeploymentFormatter';
@@ -32,6 +34,11 @@ import {
 } from '../formatters/acceptOwnershipFormatter';
 import { RegisterAdminFormatter } from '../formatters/registerAdminFormatter';
 import { TokenAdminRegistryFormatter } from '../formatters/tokenAdminRegistryFormatter';
+import { FinalityConfigFormatter } from '../formatters/finalityConfigFormatter';
+import {
+  UpdateAdvancedPoolHooksFormatter,
+  SafeUpdateAdvancedPoolHooksMetadata,
+} from '../formatters/updateAdvancedPoolHooksFormatter';
 import { SafeTransactionDataBase, SafeTransactionBuilderJSON, SafeMetadata } from '../types/safe';
 import { SafeChainUpdateMetadata } from '../types/chainUpdate';
 import { SafeMintMetadata, SafeRoleManagementMetadata } from '../types/tokenMint';
@@ -39,6 +46,7 @@ import { SafeAllowListMetadata } from '../types/allowList';
 import { SafeRateLimiterMetadata } from '../types/rateLimiter';
 import { SafeRegisterAdminMetadata } from '../types/registerAdmin';
 import { SafeTokenAdminRegistryMetadata } from '../types/tokenAdminRegistry';
+import { SafeFinalityConfigMetadata } from '../types/finalityConfig';
 import {
   parseJSON,
   isTokenDeploymentParams,
@@ -49,6 +57,7 @@ import {
   isSetChainRateLimiterConfigInput,
   isRegisterAdminInput,
   isTokenAdminRegistryInput,
+  isFinalityConfigInput,
 } from '../types/typeGuards';
 
 /**
@@ -93,6 +102,10 @@ export interface TransactionServiceDependencies {
   acceptOwnershipFormatter: AcceptOwnershipFormatter;
   registerAdminFormatter: RegisterAdminFormatter;
   tokenAdminRegistryFormatter: TokenAdminRegistryFormatter;
+  finalityConfigGenerator: FinalityConfigGenerator;
+  finalityConfigFormatter: FinalityConfigFormatter;
+  updateAdvancedPoolHooksGenerator: UpdateAdvancedPoolHooksGenerator;
+  updateAdvancedPoolHooksFormatter: UpdateAdvancedPoolHooksFormatter;
 }
 
 /**
@@ -294,6 +307,7 @@ export class TransactionService {
     inputJson: string,
     factoryAddress: string,
     salt: string,
+    safeAddress: string,
     metadata?: SafeMetadata,
   ): Promise<{
     transaction: SafeTransactionDataBase;
@@ -303,6 +317,7 @@ export class TransactionService {
       inputJson,
       factoryAddress,
       salt,
+      safeAddress,
     );
     const safeJson = metadata
       ? this.deps.poolDeploymentFormatter.format(
@@ -362,7 +377,8 @@ export class TransactionService {
    */
   async generateAllowListUpdates(
     inputJson: string,
-    tokenPoolAddress: string,
+    targetAddress: string,
+    useHooks: boolean = false,
     metadata?: SafeAllowListMetadata,
   ): Promise<{
     transaction: SafeTransactionDataBase;
@@ -370,7 +386,8 @@ export class TransactionService {
   }> {
     const transaction = await this.deps.allowListUpdatesGenerator.generate(
       inputJson,
-      tokenPoolAddress,
+      targetAddress,
+      useHooks,
     );
     const safeJson = metadata
       ? this.deps.allowListFormatter.format(
@@ -450,11 +467,12 @@ export class TransactionService {
   async generateAcceptOwnership(
     contractAddress: string,
     metadata?: SafeAcceptOwnershipMetadata,
+    method?: AcceptOwnershipMethod,
   ): Promise<{
     transaction: SafeTransactionDataBase;
     safeJson: SafeTransactionBuilderJSON | null;
   }> {
-    const transaction = await this.deps.acceptOwnershipGenerator.generate(contractAddress);
+    const transaction = await this.deps.acceptOwnershipGenerator.generate(contractAddress, method);
 
     const safeJson = metadata
       ? this.deps.acceptOwnershipFormatter.format(transaction, metadata)
@@ -576,6 +594,66 @@ export class TransactionService {
       : null;
 
     return { transaction: result.transaction, safeJson };
+  }
+
+  /**
+   * Generates finality config transactions with optional Safe JSON formatting.
+   *
+   * Produces 1 transaction (`setAllowedFinalityConfig`) or 2 transactions
+   * (`setAllowedFinalityConfig` + `setRateLimitConfig` for the FTF bucket)
+   * depending on whether `ftfRateLimits` is present in the input JSON.
+   *
+   * @param inputJson - JSON string matching the finality config input schema.
+   * @param tokenPoolAddress - Address of the TokenPool contract.
+   * @param metadata - Optional Safe metadata; if provided, Safe JSON will be generated.
+   * @returns Object with transaction array and optional Safe JSON.
+   */
+  async generateFinalityConfig(
+    inputJson: string,
+    tokenPoolAddress: string,
+    metadata?: SafeFinalityConfigMetadata,
+  ): Promise<{
+    transactions: SafeTransactionDataBase[];
+    safeJson: SafeTransactionBuilderJSON | null;
+  }> {
+    const result = await this.deps.finalityConfigGenerator.generate(inputJson, tokenPoolAddress);
+
+    const safeJson = metadata
+      ? this.deps.finalityConfigFormatter.format(
+          result,
+          parseJSON(inputJson, isFinalityConfigInput),
+          metadata,
+        )
+      : null;
+
+    return { transactions: result.transactions, safeJson };
+  }
+
+  /**
+   * Generate updateAdvancedPoolHooks transaction and optional Safe JSON.
+   *
+   * @param hooksAddress - Address of the AdvancedPoolHooks contract to set.
+   * @param tokenPoolAddress - Address of the TokenPool contract.
+   * @param metadata - Optional Safe metadata; if provided, Safe JSON will be generated.
+   */
+  async generateUpdateAdvancedPoolHooks(
+    hooksAddress: string,
+    tokenPoolAddress: string,
+    metadata?: SafeUpdateAdvancedPoolHooksMetadata,
+  ): Promise<{
+    transaction: SafeTransactionDataBase;
+    safeJson: SafeTransactionBuilderJSON | null;
+  }> {
+    const transaction = await this.deps.updateAdvancedPoolHooksGenerator.generate(
+      hooksAddress,
+      tokenPoolAddress,
+    );
+
+    const safeJson = metadata
+      ? this.deps.updateAdvancedPoolHooksFormatter.format(transaction, metadata)
+      : null;
+
+    return { transaction, safeJson };
   }
 }
 

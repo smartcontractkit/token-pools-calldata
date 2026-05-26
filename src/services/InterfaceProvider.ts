@@ -12,10 +12,12 @@
 import { ethers } from 'ethers';
 import {
   TokenPool__factory,
+  TokenPoolV1__factory,
   TokenPoolFactory__factory,
-  FactoryBurnMintERC20__factory,
+  CrossChainToken__factory,
   RegistryModuleOwnerCustom__factory,
   TokenAdminRegistry__factory,
+  AdvancedPoolHooks__factory,
 } from '../typechain';
 import { IInterfaceProvider } from '../interfaces';
 
@@ -36,7 +38,7 @@ import { IInterfaceProvider } from '../interfaces';
  * Cached Interfaces:
  * - **TokenPool**: For chain updates, allow list, rate limiter operations
  * - **TokenPoolFactory**: For token and pool deployment operations
- * - **FactoryBurnMintERC20**: For minting and role management operations
+ * - **CrossChainToken**: For minting and role management operations
  *
  * Benefits:
  * - Avoids repeated ABI parsing overhead
@@ -88,7 +90,7 @@ import { IInterfaceProvider } from '../interfaces';
  * ): MintFormatter {
  *   return {
  *     format(transaction, params, metadata) {
- *       const contractInterface = interfaceProvider.getFactoryBurnMintERC20Interface();
+ *       const contractInterface = interfaceProvider.getCrossChainTokenInterface();
  *       const methodFragment = contractInterface.getFunction('mint');
  *       // Use methodFragment for Safe JSON generation...
  *     }
@@ -99,7 +101,7 @@ import { IInterfaceProvider } from '../interfaces';
  * @see {@link IInterfaceProvider} for interface definition
  * @see {@link TokenPool__factory} for TokenPool TypeChain factory
  * @see {@link TokenPoolFactory__factory} for TokenPoolFactory TypeChain factory
- * @see {@link FactoryBurnMintERC20__factory} for FactoryBurnMintERC20 TypeChain factory
+ * @see {@link CrossChainToken__factory} for CrossChainToken TypeChain factory
  *
  * @public
  */
@@ -114,6 +116,13 @@ export function createInterfaceProvider(): IInterfaceProvider {
       return cache.get('tokenPool')!;
     },
 
+    getTokenPoolV1Interface(): ethers.Interface {
+      if (!cache.has('tokenPoolV1')) {
+        cache.set('tokenPoolV1', TokenPoolV1__factory.createInterface());
+      }
+      return cache.get('tokenPoolV1')!;
+    },
+
     getTokenPoolFactoryInterface(): ethers.Interface {
       if (!cache.has('tokenPoolFactory')) {
         cache.set('tokenPoolFactory', TokenPoolFactory__factory.createInterface());
@@ -121,11 +130,11 @@ export function createInterfaceProvider(): IInterfaceProvider {
       return cache.get('tokenPoolFactory')!;
     },
 
-    getFactoryBurnMintERC20Interface(): ethers.Interface {
-      if (!cache.has('factoryBurnMintERC20')) {
-        cache.set('factoryBurnMintERC20', FactoryBurnMintERC20__factory.createInterface());
+    getCrossChainTokenInterface(): ethers.Interface {
+      if (!cache.has('crossChainToken')) {
+        cache.set('crossChainToken', CrossChainToken__factory.createInterface());
       }
-      return cache.get('factoryBurnMintERC20')!;
+      return cache.get('crossChainToken')!;
     },
 
     getRegistryModuleOwnerCustomInterface(): ethers.Interface {
@@ -143,6 +152,13 @@ export function createInterfaceProvider(): IInterfaceProvider {
         cache.set('tokenAdminRegistry', TokenAdminRegistry__factory.createInterface());
       }
       return cache.get('tokenAdminRegistry')!;
+    },
+
+    getAdvancedPoolHooksInterface(): ethers.Interface {
+      if (!cache.has('advancedPoolHooks')) {
+        cache.set('advancedPoolHooks', AdvancedPoolHooks__factory.createInterface());
+      }
+      return cache.get('advancedPoolHooks')!;
     },
   };
 }

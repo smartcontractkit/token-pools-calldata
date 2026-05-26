@@ -1,7 +1,7 @@
 /**
  * @fileoverview Token and pool deployment transaction generator.
  *
- * This module generates transactions for deploying both a BurnMintERC20 token and its
+ * This module generates transactions for deploying both a CrossChainToken and its
  * associated TokenPool contract via the TokenPoolFactory using CREATE2 for deterministic
  * addresses. Supports cross-chain configuration with remote token pools.
  *
@@ -15,11 +15,12 @@ import { SafeOperationType, SafeTransactionDataBase } from '../types/safe';
 import { TokenDeploymentError } from '../errors';
 import { executeAsync, logError } from '../errors/AsyncErrorHandler';
 import { ILogger, IInterfaceProvider, IAddressComputer } from '../interfaces';
+import { poolTypeToNumber } from '../utils/poolTypeConverter';
 
 /**
  * Generator interface for token and pool deployment transactions.
  *
- * Generates transactions that deploy both a BurnMintERC20 token and its associated
+ * Generates transactions that deploy both a CrossChainToken and its associated
  * BurnMintTokenPool contract through the TokenPoolFactory contract using CREATE2
  * for deterministic address computation.
  *
@@ -58,13 +59,13 @@ export interface TokenDeploymentGenerator {
 /**
  * Creates a token and pool deployment generator.
  *
- * Factory function that creates a generator for deploying both BurnMintERC20 tokens
+ * Factory function that creates a generator for deploying both CrossChainToken contracts
  * and their associated TokenPool contracts via the TokenPoolFactory. Uses CREATE2
  * for deterministic address computation, allowing the token and pool addresses to be
  * known before deployment.
  *
  * @param logger - Logger instance for operation logging and debugging
- * @param interfaceProvider - Provider for contract ABI interfaces (TokenPoolFactory, BurnMintERC20)
+ * @param interfaceProvider - Provider for contract ABI interfaces (TokenPoolFactory, CrossChainToken)
  * @param addressComputer - Computes CREATE2 deterministic addresses based on factory, init code, and salt
  *
  * @returns Generator instance implementing {@link TokenDeploymentGenerator} interface
@@ -73,7 +74,7 @@ export interface TokenDeploymentGenerator {
  * The generator follows this process:
  * 1. Validates input JSON against Zod schema
  * 2. Validates factory and Safe addresses
- * 3. Encodes token constructor parameters (name, symbol, decimals, max supply, pre-mint, owner)
+ * 3. Encodes CrossChainToken constructor struct (name, symbol, maxSupply, preMint, preMintRecipient, decimals, ccipAdmin=factory) + burnMintRoleAdmin=factory + owner=factory
  * 4. Combines token bytecode with constructor args to create init code
  * 5. Computes CREATE2 token address for reference
  * 6. Encodes factory `deployTokenAndTokenPool` function call
@@ -82,8 +83,10 @@ export interface TokenDeploymentGenerator {
  * The factory contract will:
  * - Deploy the token contract using CREATE2
  * - Deploy the pool contract using CREATE2
- * - Set up initial cross-chain configurations if provided
- * - Transfer ownership to the Safe address
+ * - Grant BURN_MINT_ADMIN_ROLE to the pool, then renounce it
+ * - Register the token admin via getCCIPAdmin() on RegistryModuleOwnerCustom
+ * - Call beginDefaultAdminTransfer(futureOwner=safeAddress) to hand over DEFAULT_ADMIN_ROLE
+ * - The Safe later calls acceptDefaultAdminTransfer() to complete the handover
  *
  * @example
  * ```typescript
@@ -169,29 +172,49 @@ export function createTokenDeploymentGenerator(
         const remoteTokenPools = parsedInput.remoteTokenPools;
 
         // Get the token interface
-        const tokenInterface = interfaceProvider.getFactoryBurnMintERC20Interface();
+        const tokenInterface = interfaceProvider.getCrossChainTokenInterface();
 
-        // Encode token constructor parameters
+        // burnMintRoleAdmin must be the factory so it can call grantMintAndBurnRoles(pool)
+        // during deployTokenAndTokenPool. The factory retains DEFAULT_ADMIN_ROLE post-deployment
+        // but cannot mint/burn tokens nor grant mint/burn roles to arbitrary addresses —
+        // its immutable bytecode has no function that targets an already-deployed token.
+        //
+        // owner must also be the factory so it can call registerAdminViaOwner on
+        // RegistryModuleOwnerCustom (which checks msg.sender == token.owner()). The factory
+        // then calls transferOwnership(safeAddress), and the Safe accepts via acceptOwnership.
         const constructorArgs = tokenInterface.encodeDeploy([
-          parsedInput.name,
-          parsedInput.symbol,
-          parsedInput.decimals,
-          parsedInput.maxSupply,
-          parsedInput.preMint,
-          safeAddress,
+          {
+            name: parsedInput.name,
+            symbol: parsedInput.symbol,
+            maxSupply: parsedInput.maxSupply,
+            preMint: parsedInput.preMint,
+            preMintRecipient: safeAddress,
+            decimals: parsedInput.decimals,
+            // ccipAdmin must be the factory so that registerAdminViaGetCCIPAdmin
+            // succeeds: the new factory calls token.getCCIPAdmin() and checks
+            // msg.sender == ccipAdmin before registering the token admin.
+            ccipAdmin: factoryAddress,
+          },
+          factoryAddress, // burnMintRoleAdmin — factory calls grantMintAndBurnRoles(pool) then renounces
+          factoryAddress, // owner — factory calls beginDefaultAdminTransfer(safeAddress) at the end
         ]);
 
         // Combine bytecode and constructor args
         const tokenInitCode = ethers.solidityPacked(
           ['bytes', 'bytes'],
-          [BYTECODES.FACTORY_BURN_MINT_ERC20, constructorArgs],
+          [BYTECODES.CROSS_CHAIN_TOKEN, constructorArgs],
         );
 
         // Get the factory interface
         const factoryInterface = interfaceProvider.getTokenPoolFactoryInterface();
 
-        // Get the pool bytecode
-        const tokenPoolInitCode = BYTECODES.BURN_MINT_TOKEN_POOL;
+        // Select the pool bytecode based on pool type
+        // PoolType enum: BURN_MINT = 0, LOCK_RELEASE = 1
+        const poolTypeValue = poolTypeToNumber(parsedInput.poolType);
+        const tokenPoolInitCode =
+          parsedInput.poolType === 'BurnMintTokenPool'
+            ? BYTECODES.BURN_MINT_TOKEN_POOL
+            : BYTECODES.LOCK_RELEASE_TOKEN_POOL;
 
         // Compute deterministic addresses
         const tokenAddress = addressComputer.computeCreate2Address(
@@ -210,9 +233,12 @@ export function createTokenDeploymentGenerator(
         const data = factoryInterface.encodeFunctionData('deployTokenAndTokenPool', [
           remoteTokenPools,
           parsedInput.decimals,
+          poolTypeValue,
           tokenInitCode,
           tokenPoolInitCode,
+          ethers.ZeroAddress, // lockBox — factory deploys one automatically for LockRelease if not provided
           salt,
+          safeAddress, // futureOwner — factory calls beginDefaultAdminTransfer(safeAddress)
         ]);
 
         logger.info('Successfully generated token and pool deployment transaction');

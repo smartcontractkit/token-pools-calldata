@@ -24,10 +24,12 @@ describe('TokenAdminRegistryGenerator', () => {
     // Create a mock interface provider that includes the TokenAdminRegistry interface
     const mockInterfaceProvider = {
       getTokenPoolInterface: jest.fn(),
+      getTokenPoolV1Interface: jest.fn(),
       getTokenPoolFactoryInterface: jest.fn(),
-      getFactoryBurnMintERC20Interface: jest.fn(),
+      getCrossChainTokenInterface: jest.fn(),
       getRegistryModuleOwnerCustomInterface: jest.fn(),
       getTokenAdminRegistryInterface: () => registryInterface,
+      getAdvancedPoolHooksInterface: jest.fn(),
     };
 
     generator = createTokenAdminRegistryGenerator(mockLogger, mockInterfaceProvider);

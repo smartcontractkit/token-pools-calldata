@@ -23,21 +23,24 @@ A CLI tool to generate calldata for CCIP TokenPool contract interactions. Suppor
   - [generate-token-deployment](#generate-token-deployment)
   - [generate-pool-deployment](#generate-pool-deployment)
   - [generate-chain-update](#generate-chain-update)
+  - [generate-mint](#generate-mint)
   - [generate-accept-ownership](#generate-accept-ownership)
   - [generate-register-admin](#generate-register-admin)
   - [generate-token-admin-registry](#generate-token-admin-registry)
   - [generate-grant-roles](#generate-grant-roles)
-  - [generate-mint](#generate-mint)
   - [generate-allow-list-updates](#generate-allow-list-updates)
   - [generate-rate-limiter-config](#generate-rate-limiter-config)
+  - [generate-finality-config](#generate-finality-config)
+  - [generate-update-advanced-pool-hooks](#generate-update-advanced-pool-hooks)
   - [check-roles](#check-roles)
   - [check-owner](#check-owner)
   - [check-pool-config](#check-pool-config)
   - [check-token-admin-registry](#check-token-admin-registry)
 - [Advanced Configuration](#advanced-configuration)
-  - [Pool Types](#pool-types)
-  - [Rate Limiter Configuration](#rate-limiter-configuration)
-  - [Allow List Configuration](#allow-list-configuration)
+  - [Multiple Pool Addresses Per Remote Chain](#multiple-pool-addresses-per-remote-chain)
+  - [EVM ↔ SVM (Solana) Cross-Chain](#evm--svm-solana-cross-chain)
+  - [Batch Operations](#batch-operations)
+  - [Remote Token Pools During Deployment](#remote-token-pools-during-deployment)
 - [Understanding CREATE2](#understanding-create2)
 - [Output Formats](#output-formats)
 - [Troubleshooting](#troubleshooting)
@@ -102,6 +105,7 @@ All input files are in JSON format. Ready-to-use examples are in the `examples/`
 | `decimals`         | number | Decimal places. Use `18` for standard tokens, `6` for USDC-like |
 | `maxSupply`        | string | Maximum supply in wei (see conversion below)                    |
 | `preMint`          | string | Tokens minted to deployer on deployment, in wei                 |
+| `poolType`         | string | `"BurnMintTokenPool"` (default) or `"LockReleaseTokenPool"`      |
 | `remoteTokenPools` | array  | Remote chain configs. Leave as `[]` for initial deployment      |
 
 **Wei Conversion**: Token amounts are specified in wei (smallest unit). Multiply the human-readable amount by `10^decimals`:
@@ -147,150 +151,230 @@ This guide deploys a cross-chain token between Base Sepolia and Ethereum Sepolia
 
 ### Before You Start
 
-Gather these values - you'll use them in every command:
+Export these variables once in your terminal session. Every command in this guide references them directly — no manual substitution needed.
 
-| Parameter            | Description                                    | Where to find |
-| -------------------- | ---------------------------------------------- | ------------- |
-| `YOUR_SAFE_ADDRESS`  | Your Safe multisig address                     | Safe UI       |
-| `YOUR_OWNER_ADDRESS` | Address of the Safe owner signing transactions | Your wallet   |
+```bash
+# Your Safe multisig and owner addresses
+export SAFE_ADDRESS=0xYourSafeAddress
+export OWNER_ADDRESS=0xYourOwnerAddress
 
-**Chain Reference** (used throughout this guide):
+# Shared deployment salt (same on both chains = deterministic matching addresses)
+export SALT=0x0000000000000000000000000000000000000000000000000000000000000001
 
-| Chain            | Chain ID   | Chain Selector         | Factory Address                              |
+# Chain-specific factory addresses (TokenPoolFactory 2.0.0)
+export BASE_FACTORY=0x2222222222222222222222222222222222222222
+export ETH_FACTORY=0x1111111111111111111111111111111111111111
+
+# Chain IDs
+export BASE_CHAIN_ID=84532
+export ETH_CHAIN_ID=11155111
+
+# Chain selectors (used in cross-chain config files)
+export BASE_SELECTOR=10344971235874465080
+export ETH_SELECTOR=16015286601757825753
+
+# TokenAdminRegistry addresses (find via CCIP Directory)
+export BASE_REGISTRY=0x4444444444444444444444444444444444444444
+export ETH_REGISTRY=0x3333333333333333333333333333333333333333
+```
+
+**Chain Reference:**
+
+| Chain            | Chain ID   | Chain Selector         | Factory Address (v2.0.0)                     |
 | ---------------- | ---------- | ---------------------- | -------------------------------------------- |
-| Base Sepolia     | `84532`    | `10344971235874465080` | `0xff170aD8f1d86eFAC90CA7a2E1204bA64aC5e0f9` |
-| Ethereum Sepolia | `11155111` | `16015286601757825753` | `0xBCf47E9195A225813A629BB7580eDF338c2d8202` |
+| Base Sepolia     | `84532`    | `10344971235874465080` | `0x2222222222222222222222222222222222222222` |
+| Ethereum Sepolia | `11155111` | `16015286601757825753` | `0x1111111111111111111111111111111111111111` |
+
+### Create the input and output directories
+
+```bash
+mkdir -p input output
+```
 
 ### Step 1: Deploy Token + Pool on Both Chains
 
-The example file `examples/token-and-pool-deployment.json` contains a ready-to-use token configuration. To customize, copy and edit the file (see [Input File Reference](#input-file-reference)).
+> **Note:** TokenPoolFactory 2.0.0 automatically assigns the deployed pool in the Token Admin Registry and nominates your Safe as the pending CCIP admin — no separate `generate-register-admin` or `generate-token-admin-registry --method set-pool` transactions required. You do need to accept the admin role transfer in Step 3.
+
+Write the token configuration to `input/token-deployment.json`. Edit `name`, `symbol`, `maxSupply`, and `preMint` to suit your token (see [Input File Reference](#input-file-reference) for field descriptions and wei conversion):
+
+```bash
+cat > input/token-deployment.json << 'EOF'
+{
+  "name": "My Token",
+  "symbol": "MTK",
+  "decimals": 18,
+  "maxSupply": "1000000000000000000000000",
+  "preMint": "100000000000000000000000",
+  "remoteTokenPools": []
+}
+EOF
+```
 
 **Deploy on Base Sepolia:**
 
 ```bash
 pnpm start generate-token-deployment \
-  -i examples/token-and-pool-deployment.json \
-  -d 0xff170aD8f1d86eFAC90CA7a2E1204bA64aC5e0f9 \
-  --salt 0x0000000000000000000000000000000000000000000000000000000000000001 \
+  -i input/token-deployment.json \
+  -d $BASE_FACTORY \
+  --salt $SALT \
   -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 84532 \
-  -o output/base-deployment.json
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $BASE_CHAIN_ID \
+  -o output/base-token-deployment.json
 ```
 
-| Flag     | Description                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| `-i`     | Path to input JSON file with token configuration                                                           |
-| `-d`     | TokenPoolFactory contract address (from Chain Reference table above)                                       |
-| `--salt` | 32-byte hex value for deterministic deployment. Use the same salt on both chains for predictable addresses |
-| `-f`     | Output format: `safe-json` for Safe Transaction Builder, `calldata` for raw hex, `json` for wallet-agnostic JSON |
-| `-s`     | Your Safe multisig address                                                                                 |
-| `-w`     | Address of the Safe owner signing the transaction                                                          |
-| `-c`     | Chain ID where the transaction will execute                                                                |
-| `-o`     | Output file path                                                                                           |
-
-**Deploy on Ethereum Sepolia** (same input file, different chain parameters):
+**Deploy on Ethereum Sepolia:**
 
 ```bash
 pnpm start generate-token-deployment \
-  -i examples/token-and-pool-deployment.json \
-  -d 0xBCf47E9195A225813A629BB7580eDF338c2d8202 \
-  --salt 0x0000000000000000000000000000000000000000000000000000000000000001 \
+  -i input/token-deployment.json \
+  -d $ETH_FACTORY \
+  --salt $SALT \
   -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 11155111 \
-  -o output/eth-deployment.json
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $ETH_CHAIN_ID \
+  -o output/eth-token-deployment.json
 ```
+
+| Flag     | Description                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `-i`     | Path to input JSON file with token configuration                                                                 |
+| `-d`     | TokenPoolFactory contract address                                                                                |
+| `--salt` | 32-byte hex value for deterministic deployment. Use the same salt on both chains for predictable addresses       |
+| `-f`     | Output format: `safe-json` for Safe Transaction Builder, `calldata` for raw hex, `json` for wallet-agnostic JSON |
+| `-s`     | Your Safe multisig address                                                                                       |
+| `-w`     | Address of the Safe owner signing the transaction                                                                |
+| `-c`     | Chain ID where the transaction will execute                                                                      |
+| `-o`     | Output file path                                                                                                 |
 
 **Execute and record outputs:**
 
-1. Import `output/base-deployment.json` into [Safe Transaction Builder](https://app.safe.global) and execute
-2. Import `output/eth-deployment.json` into Safe Transaction Builder and execute
-3. From the transaction logs, find the two "Created" contract addresses:
-   - **First** "Created" address → Token contract
-   - **Second** "Created" address → Token Pool contract
+1. Import `output/base-token-deployment.json` into [Safe Transaction Builder](https://app.safe.global) and execute
+2. Import `output/eth-token-deployment.json` into Safe Transaction Builder and execute
+3. From each transaction's logs, find the "Created" contract addresses. The number depends on pool type:
 
-4. Record the deployed addresses:
+   **BurnMintTokenPool** (default — 2 contracts):
+   - **1st** "Created" → Token contract
+   - **2nd** "Created" → Token Pool contract
 
-```
-# Save these - you'll need them in Steps 2 and 3
-BASE_TOKEN_ADDRESS=0x...   # First "Created" address on Base Sepolia
-BASE_POOL_ADDRESS=0x...    # Second "Created" address on Base Sepolia
-ETH_TOKEN_ADDRESS=0x...    # First "Created" address on Ethereum Sepolia
-ETH_POOL_ADDRESS=0x...     # Second "Created" address on Ethereum Sepolia
+   **LockReleaseTokenPool** (3 contracts — factory auto-deploys a lockbox):
+   - **1st** "Created" → Token contract
+   - **2nd** "Created" → LockBox contract
+   - **3rd** "Created" → Token Pool contract
+
+4. Export the deployed addresses into your session:
+
+```bash
+# Base Sepolia addresses (from Step 1 transaction logs)
+export BASE_TOKEN_ADDRESS=0x...
+export BASE_POOL_ADDRESS=0x...
+# export BASE_LOCK_BOX_ADDRESS=0x...  # LockReleaseTokenPool only (2nd "Created")
+
+# Ethereum Sepolia addresses (from Step 1 transaction logs)
+export ETH_TOKEN_ADDRESS=0x...
+export ETH_POOL_ADDRESS=0x...
+# export ETH_LOCK_BOX_ADDRESS=0x...   # LockReleaseTokenPool only (2nd "Created")
 ```
 
 ### Step 2: Accept Ownership
 
-The factory sets your Safe as `pendingOwner` on both the token and pool contracts. You must accept ownership before you can configure cross-chain connections.
+The factory initiates ownership transfers for all deployed contracts:
 
-**Generate transactions:**
+- **Token (CrossChainToken 2.0.0)**: calls `beginDefaultAdminTransfer(safeAddress)` — uses OpenZeppelin `AccessControlDefaultAdminRules`. You must call `acceptDefaultAdminTransfer()` to finalise. Use `--method default-admin`.
+- **Pool (BurnMintTokenPool / LockReleaseTokenPool 2.0.0)**: calls `transferOwnership(safeAddress)` — uses the Chainlink two-step Ownable pattern. You must call `acceptOwnership()` to finalise. Use the default (no `--method` flag needed).
+- **LockBox (LockReleaseTokenPool only)**: also uses the Chainlink two-step Ownable pattern. Accept the same way as the pool.
 
 ```bash
-# Base Sepolia: Accept ownership of token
+# Base Sepolia: token (AccessControlDefaultAdminRules — use --method default-admin)
 pnpm start generate-accept-ownership \
-  -a BASE_TOKEN_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 84532 \
-  -o output/base-token-accept-ownership.json
+  -a $BASE_TOKEN_ADDRESS \
+  --method default-admin \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-token-ownership.json
 
-# Base Sepolia: Accept ownership of pool
+# Base Sepolia: lockbox (LockReleaseTokenPool only — skip if using BurnMintTokenPool)
 pnpm start generate-accept-ownership \
-  -a BASE_POOL_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 84532 \
-  -o output/base-pool-accept-ownership.json
+  -a $BASE_LOCK_BOX_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-lockbox-ownership.json
 
-# Ethereum Sepolia: Accept ownership of token
+# Base Sepolia: pool (Ownable — acceptOwnership, default)
 pnpm start generate-accept-ownership \
-  -a ETH_TOKEN_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 11155111 \
-  -o output/eth-token-accept-ownership.json
+  -a $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-pool-ownership.json
 
-# Ethereum Sepolia: Accept ownership of pool
+# Ethereum Sepolia: token (AccessControlDefaultAdminRules — use --method default-admin)
 pnpm start generate-accept-ownership \
-  -a ETH_POOL_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 11155111 \
-  -o output/eth-pool-accept-ownership.json
+  -a $ETH_TOKEN_ADDRESS \
+  --method default-admin \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-token-ownership.json
+
+# Ethereum Sepolia: lockbox (LockReleaseTokenPool only — skip if using BurnMintTokenPool)
+pnpm start generate-accept-ownership \
+  -a $ETH_LOCK_BOX_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-lockbox-ownership.json
+
+# Ethereum Sepolia: pool (Ownable — acceptOwnership, default)
+pnpm start generate-accept-ownership \
+  -a $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-pool-ownership.json
 ```
 
-| Flag | Description                                             |
-| ---- | ------------------------------------------------------- |
-| `-a` | Contract address to accept ownership of (token or pool) |
+| Flag       | Description                                                                           |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `-a`       | Contract address to accept ownership of (token, lockbox, or pool)                    |
+| `--method` | `default-admin` for CrossChainToken (uses `acceptDefaultAdminTransfer()`); `ownable` (default) for lockbox and pools (uses `acceptOwnership()`) |
 
 **Execute:**
 
-> **Tip:** To reduce the number of signatures, batch the token and pool transactions per chain. In Safe Transaction Builder, import both JSON files for the same chain, then execute them as a single batched transaction.
+> **Tip:** To reduce the number of signatures, batch all transactions for the same chain. In Safe Transaction Builder, import all JSON files for the same chain, then execute them as a single batched transaction.
 
-1. **Base Sepolia**: Import `base-token-accept-ownership.json` and `base-pool-accept-ownership.json`, batch and execute
-2. **Ethereum Sepolia**: Import `eth-token-accept-ownership.json` and `eth-pool-accept-ownership.json`, batch and execute
+1. **Base Sepolia**: Import `base-accept-token-ownership.json`, `base-accept-lockbox-ownership.json` (if using LockRelease), and `base-accept-pool-ownership.json`, batch and execute
+2. **Ethereum Sepolia**: Import `eth-accept-token-ownership.json`, `eth-accept-lockbox-ownership.json` (if using LockRelease), and `eth-accept-pool-ownership.json`, batch and execute
 
-### Step 3: Configure Cross-Chain Connections
+### Step 3: Accept CCIP Admin Role
 
-Each pool must know about its counterpart on the other chain. This step uses addresses from **both chains** deployed in Step 1.
+The factory nominates your Safe as the pending CCIP admin in the Token Admin Registry, but your Safe must call `acceptAdminRole()` to claim it. Until this is done, the factory retains the registry admin role. Claiming it gives your Safe full control over pool associations for the token (required if you ever upgrade to a new pool version).
 
-**Create `base-to-eth.json`** - configures the Base Sepolia pool to recognize the Ethereum Sepolia pool:
+```bash
+pnpm start generate-token-admin-registry \
+  --token-admin-registry $BASE_REGISTRY \
+  --token $BASE_TOKEN_ADDRESS \
+  --method accept-admin \
+  --format safe-json --safe $SAFE_ADDRESS --owner $OWNER_ADDRESS --chain-id $BASE_CHAIN_ID \
+  --output output/base-accept-admin.json
 
-```json
+pnpm start generate-token-admin-registry \
+  --token-admin-registry $ETH_REGISTRY \
+  --token $ETH_TOKEN_ADDRESS \
+  --method accept-admin \
+  --format safe-json --safe $SAFE_ADDRESS --owner $OWNER_ADDRESS --chain-id $ETH_CHAIN_ID \
+  --output output/eth-accept-admin.json
+```
+
+**Execute:** Import and execute `base-accept-admin.json` on Base Sepolia and `eth-accept-admin.json` on Ethereum Sepolia. After execution, `check-token-admin-registry` will show your Safe as `administrator` with no pending transfer.
+
+### Step 4: Configure Cross-Chain Connections
+
+Each pool must know about its counterpart on the other chain. Write the chain update config files using the addresses exported in Step 1:
+
+**`input/base-to-eth.json`** — configures the Base Sepolia pool to recognise the Ethereum Sepolia pool:
+
+```bash
+cat > input/base-to-eth.json << EOF
 [
   [],
   [
     {
-      "remoteChainSelector": "16015286601757825753",
-      "remotePoolAddresses": ["ETH_POOL_ADDRESS"],
-      "remoteTokenAddress": "ETH_TOKEN_ADDRESS",
+      "remoteChainSelector": "$ETH_SELECTOR",
+      "remotePoolAddresses": ["$ETH_POOL_ADDRESS"],
+      "remoteTokenAddress": "$ETH_TOKEN_ADDRESS",
       "outboundRateLimiterConfig": {
         "isEnabled": true,
         "capacity": "100000000000000000000000",
@@ -305,20 +389,20 @@ Each pool must know about its counterpart on the other chain. This step uses add
     }
   ]
 ]
+EOF
 ```
 
-Replace `ETH_POOL_ADDRESS` and `ETH_TOKEN_ADDRESS` with the Ethereum Sepolia addresses from Step 1.
+**`input/eth-to-base.json`** — configures the Ethereum Sepolia pool to recognise the Base Sepolia pool:
 
-**Create `eth-to-base.json`** - configures the Ethereum Sepolia pool to recognize the Base Sepolia pool:
-
-```json
+```bash
+cat > input/eth-to-base.json << EOF
 [
   [],
   [
     {
-      "remoteChainSelector": "10344971235874465080",
-      "remotePoolAddresses": ["BASE_POOL_ADDRESS"],
-      "remoteTokenAddress": "BASE_TOKEN_ADDRESS",
+      "remoteChainSelector": "$BASE_SELECTOR",
+      "remotePoolAddresses": ["$BASE_POOL_ADDRESS"],
+      "remoteTokenAddress": "$BASE_TOKEN_ADDRESS",
       "outboundRateLimiterConfig": {
         "isEnabled": true,
         "capacity": "100000000000000000000000",
@@ -333,31 +417,24 @@ Replace `ETH_POOL_ADDRESS` and `ETH_TOKEN_ADDRESS` with the Ethereum Sepolia add
     }
   ]
 ]
+EOF
 ```
-
-Replace `BASE_POOL_ADDRESS` and `BASE_TOKEN_ADDRESS` with the Base Sepolia addresses from Step 1.
 
 **Generate transactions:**
 
 ```bash
-# Configure Base Sepolia pool (uses BASE_POOL_ADDRESS from Step 1)
+# Configure Base Sepolia pool
 pnpm start generate-chain-update \
-  -i base-to-eth.json \
-  -p BASE_POOL_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 84532 \
+  -i input/base-to-eth.json \
+  -p $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
   -o output/base-chain-update.json
 
-# Configure Ethereum Sepolia pool (uses ETH_POOL_ADDRESS from Step 1)
+# Configure Ethereum Sepolia pool
 pnpm start generate-chain-update \
-  -i eth-to-base.json \
-  -p ETH_POOL_ADDRESS \
-  -f safe-json \
-  -s YOUR_SAFE_ADDRESS \
-  -w YOUR_OWNER_ADDRESS \
-  -c 11155111 \
+  -i input/eth-to-base.json \
+  -p $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
   -o output/eth-chain-update.json
 ```
 
@@ -372,41 +449,38 @@ pnpm start generate-chain-update \
 
 Your cross-chain token is configured. Summary of what you deployed:
 
-| Chain            | Token                | Pool                |
-| ---------------- | -------------------- | ------------------- |
-| Base Sepolia     | `BASE_TOKEN_ADDRESS` | `BASE_POOL_ADDRESS` |
-| Ethereum Sepolia | `ETH_TOKEN_ADDRESS`  | `ETH_POOL_ADDRESS`  |
+| Chain            | Token                    | Pool                    |
+| ---------------- | ------------------------ | ----------------------- |
+| Base Sepolia     | `$BASE_TOKEN_ADDRESS`    | `$BASE_POOL_ADDRESS`    |
+| Ethereum Sepolia | `$ETH_TOKEN_ADDRESS`     | `$ETH_POOL_ADDRESS`     |
 
-Your Safe received the preMinted tokens (100,000 tCCIP in the example config). To mint additional tokens, use the [`generate-mint`](#generate-mint) command.
+Your Safe received the preMinted tokens (100,000 MTK in the example config). To mint additional tokens, use the [`generate-mint`](#generate-mint) command.
 
 To transfer tokens cross-chain, interact with the CCIP Router contract. See the [CCIP Documentation](https://docs.chain.link/ccip) for instructions.
 
 ## Finding Chain Selectors and Factory Addresses
 
-Chain selectors and TokenPoolFactory addresses are available from the CCIP API:
+Chain selectors and TokenPoolFactory addresses are available from the CCIP Directory:
 
-- **Mainnet**: https://docs.chain.link/api/ccip/v1/chains?environment=mainnet
-- **Testnet**: https://docs.chain.link/api/ccip/v1/chains?environment=testnet
+- **Mainnet**: https://docs.chain.link/ccip/directory/mainnet
+- **Testnet**: https://docs.chain.link/ccip/directory/testnet
 
-Navigate to `data > evm > [chainId]` to find:
-
-- `selector` - the chain selector (used in `remoteChainSelector`)
-- `tokenPoolFactory` - the factory address (used in `-d` flag)
+Look up `selector` (used in `remoteChainSelector`) and `tokenPoolFactory` (used in `-d` flag) for your chain.
 
 **Common Testnet Values:**
 
-| Chain            | Chain ID | Chain Selector         | Factory Address                              |
+| Chain            | Chain ID | Chain Selector         | Factory Address (v2.0.0)                     |
 | ---------------- | -------- | ---------------------- | -------------------------------------------- |
-| Ethereum Sepolia | 11155111 | `16015286601757825753` | `0xBCf47E9195A225813A629BB7580eDF338c2d8202` |
-| Base Sepolia     | 84532    | `10344971235874465080` | `0xff170aD8f1d86eFAC90CA7a2E1204bA64aC5e0f9` |
-| Arbitrum Sepolia | 421614   | `3478487238524512106`  | Check API                                    |
-| Optimism Sepolia | 11155420 | `5224473277236331295`  | Check API                                    |
+| Ethereum Sepolia | 11155111 | `16015286601757825753` | `0x1111111111111111111111111111111111111111` |
+| Base Sepolia     | 84532    | `10344971235874465080` | `0x2222222222222222222222222222222222222222` |
+| Arbitrum Sepolia | 421614   | `3478487238524512106`  | Check Directory                              |
+| Optimism Sepolia | 11155420 | `5224473277236331295`  | Check Directory                              |
 
 ## Commands
 
 ### generate-token-deployment
 
-Deploy a new BurnMintERC20 token and BurnMintTokenPool together using TokenPoolFactory.
+Deploy a new CrossChainToken and TokenPool together using TokenPoolFactory. Supports both `BurnMintTokenPool` and `LockReleaseTokenPool` — defaults to `BurnMintTokenPool` if `poolType` is omitted.
 
 **Usage:**
 
@@ -415,8 +489,8 @@ pnpm start generate-token-deployment \
   -i <input-file> \
   -d <factory-address> \
   --salt <32-byte-hex> \
+  -s <safe-address> \
   [-f calldata|safe-json|json] \
-  [-s <safe-address>] \
   [-w <owner-address>] \
   [-c <chain-id>] \
   [-o <output-file>]
@@ -427,15 +501,16 @@ pnpm start generate-token-deployment \
 - `-i, --input <path>`: Input JSON file (required)
 - `-d, --deployer <address>`: TokenPoolFactory address (required)
 - `--salt <bytes32>`: 32-byte salt for CREATE2 (required)
+- `-s, --safe <address>`: Safe address (required — used as `futureOwner` in the factory call)
 - `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
-- `-s, --safe <address>`: Safe address (required for safe-json)
 - `-w, --owner <address>`: Owner address (required for safe-json)
 - `-c, --chain-id <id>`: Chain ID (required for safe-json)
 - `-o, --output <path>`: Output file (optional, defaults to stdout)
 
-**Input JSON** (see `examples/token-and-pool-deployment.json`):
+**Write input file:**
 
-```json
+```bash
+cat > input/token-deployment.json << 'EOF'
 {
   "name": "My Token",
   "symbol": "MTK",
@@ -444,11 +519,63 @@ pnpm start generate-token-deployment \
   "preMint": "100000000000000000000000",
   "remoteTokenPools": []
 }
+EOF
 ```
 
 See [Input File Reference](#input-file-reference) for field descriptions and wei conversion.
 
+- `poolType`: `"BurnMintTokenPool"` (default) or `"LockReleaseTokenPool"` (optional)
 - `remoteTokenPools`: Array of remote chain configurations (optional, see [Advanced Configuration](#advanced-configuration))
+
+**Examples:**
+
+```bash
+# Ethereum Sepolia
+pnpm start generate-token-deployment \
+  -i input/token-deployment.json \
+  -d $ETH_FACTORY \
+  --salt $SALT \
+  -f safe-json \
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $ETH_CHAIN_ID \
+  -o output/eth-token-deployment.json
+
+# Base Sepolia
+pnpm start generate-token-deployment \
+  -i input/token-deployment.json \
+  -d $BASE_FACTORY \
+  --salt $SALT \
+  -f safe-json \
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $BASE_CHAIN_ID \
+  -o output/base-token-deployment.json
+```
+
+**Deployment outputs:**
+
+The number of contracts created depends on `poolType`:
+
+| Pool Type | Contracts created | Creation order |
+|-----------|-------------------|----------------|
+| `BurnMintTokenPool` (default) | 2 | Token → Pool |
+| `LockReleaseTokenPool` | 3 | Token → LockBox → Pool |
+
+The factory auto-deploys an `ERC20LockBox` for LockRelease when no lockbox address is provided.
+
+Export addresses from the transaction logs:
+
+```bash
+# BurnMintTokenPool — 2 "Created" addresses in logs
+export TOKEN_ADDRESS=0x...  # 1st "Created"
+export POOL_ADDRESS=0x...   # 2nd "Created"
+
+# LockReleaseTokenPool — 3 "Created" addresses in logs
+export TOKEN_ADDRESS=0x...    # 1st "Created"
+export LOCK_BOX_ADDRESS=0x... # 2nd "Created"
+export POOL_ADDRESS=0x...     # 3rd "Created"
+```
 
 ### generate-pool-deployment
 
@@ -461,22 +588,35 @@ pnpm start generate-pool-deployment \
   -i <input-file> \
   -d <factory-address> \
   --salt <32-byte-hex> \
+  -s <safe-address> \
   [-f calldata|safe-json|json] \
-  [-s <safe-address>] \
   [-w <owner-address>] \
   [-c <chain-id>] \
   [-o <output-file>]
 ```
 
-**Input JSON:**
+**Options:**
 
-```json
+- `-i, --input <path>`: Input JSON file (required)
+- `-d, --deployer <address>`: TokenPoolFactory address (required)
+- `--salt <bytes32>`: 32-byte salt for CREATE2 (required)
+- `-s, --safe <address>`: Safe address (required — used as `futureOwner` in the factory call)
+- `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
+- `-w, --owner <address>`: Owner address (required for safe-json)
+- `-c, --chain-id <id>`: Chain ID (required for safe-json)
+- `-o, --output <path>`: Output file (optional, defaults to stdout)
+
+**Write input file:**
+
+```bash
+cat > input/pool-deployment.json << 'EOF'
 {
-  "token": "0x779877A7B0D9E8603169DdbD7836e478b4624789",
+  "token": "0x5555555555555555555555555555555555555555",
   "decimals": 18,
   "poolType": "BurnMintTokenPool",
   "remoteTokenPools": []
 }
+EOF
 ```
 
 **Fields:**
@@ -485,6 +625,51 @@ pnpm start generate-pool-deployment \
 - `decimals`: Token decimals (number)
 - `poolType`: `"BurnMintTokenPool"` or `"LockReleaseTokenPool"`
 - `remoteTokenPools`: Array of remote chain configurations (optional)
+
+**Examples:**
+
+```bash
+export TOKEN_ADDRESS=0x5555555555555555555555555555555555555555
+
+# Ethereum Sepolia
+pnpm start generate-pool-deployment \
+  -i input/pool-deployment.json \
+  -d $ETH_FACTORY \
+  --salt $SALT \
+  -f safe-json \
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $ETH_CHAIN_ID \
+  -o output/eth-pool-deployment.json
+
+# Base Sepolia
+pnpm start generate-pool-deployment \
+  -i input/pool-deployment.json \
+  -d $BASE_FACTORY \
+  --salt $SALT \
+  -f safe-json \
+  -s $SAFE_ADDRESS \
+  -w $OWNER_ADDRESS \
+  -c $BASE_CHAIN_ID \
+  -o output/base-pool-deployment.json
+```
+
+**Deployment outputs:**
+
+| Pool Type | Contracts created | Creation order |
+|-----------|-------------------|----------------|
+| `BurnMintTokenPool` | 1 | Pool |
+| `LockReleaseTokenPool` (no `lockBox` in input) | 2 | LockBox → Pool |
+| `LockReleaseTokenPool` (with `lockBox` in input) | 1 | Pool |
+
+For LockRelease without a pre-existing lockbox, export both addresses from the transaction logs:
+
+```bash
+export LOCK_BOX_ADDRESS=0x... # 1st "Created"
+export POOL_ADDRESS=0x...     # 2nd "Created"
+```
+
+> **Note:** The factory also initiates an ownership transfer for the auto-deployed LockBox. Accept it with `generate-accept-ownership` the same way as the pool (no `--method` flag needed).
 
 **Pool Types:**
 
@@ -520,16 +705,17 @@ pnpm start generate-chain-update \
 - `-c, --chain-id <id>`: Chain ID (required for safe-json)
 - `-o, --output <path>`: Output file (optional, defaults to stdout)
 
-**Input JSON** (see `examples/chain-update.json`):
+**Write input file** (fill in `remotePoolAddresses` and `remoteTokenAddress` with actual deployed addresses):
 
-```json
+```bash
+cat > input/chain-update.json << 'EOF'
 [
-  ["12532609583862916517"],
+  [],
   [
     {
       "remoteChainSelector": "16015286601757825753",
-      "remotePoolAddresses": ["0x779877A7B0D9E8603169DdbD7836e478b4624789"],
-      "remoteTokenAddress": "0xFd57b4ddBf88a4e07fF4e34C487b99af2Fe82a05",
+      "remotePoolAddresses": ["0xREMOTE_POOL_ADDRESS"],
+      "remoteTokenAddress": "0xREMOTE_TOKEN_ADDRESS",
       "outboundRateLimiterConfig": {
         "isEnabled": true,
         "capacity": "100000000000000000000000",
@@ -544,6 +730,25 @@ pnpm start generate-chain-update \
     }
   ]
 ]
+EOF
+```
+
+**Examples:**
+
+```bash
+# Ethereum Sepolia
+pnpm start generate-chain-update \
+  -i input/eth-to-base.json \
+  -p $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-chain-update.json
+
+# Base Sepolia
+pnpm start generate-chain-update \
+  -i input/base-to-eth.json \
+  -p $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-chain-update.json
 ```
 
 **Format**: `[chainsToRemove, chainsToAdd]`
@@ -553,7 +758,7 @@ pnpm start generate-chain-update \
 
 See [Input File Reference](#input-file-reference) for field descriptions. Key fields:
 
-- `remoteChainSelector`: Chain selector (find at [CCIP API](#finding-chain-selectors-and-factory-addresses))
+- `remoteChainSelector`: Chain selector (find at [CCIP Directory](#finding-chain-selectors-and-factory-addresses))
 - `remotePoolAddresses`: Array of pool addresses on remote chain
 - `remoteTokenAddress`: Token address on remote chain
 - `remoteChainType`: `"evm"` for Ethereum-like chains, `"svm"` for Solana
@@ -577,7 +782,7 @@ See [Input File Reference](#input-file-reference) for field descriptions. Key fi
 
 ### generate-mint
 
-Generate a mint transaction for BurnMintERC20 tokens. Caller must have minter role.
+Generate a mint transaction for CrossChainToken tokens. Caller must have MINTER_ROLE.
 
 **Usage:**
 
@@ -604,31 +809,42 @@ pnpm start generate-mint \
 - `-c, --chain-id <id>`: Chain ID (required for safe-json)
 - `-o, --output <path>`: Output file (optional, defaults to stdout)
 
-**Example:**
+**Examples:**
 
 ```bash
-# Mint 1000 tokens (with 18 decimals)
+export RECEIVER_ADDRESS=0x1234567890123456789012345678901234567890
+
+# Mint 1000 tokens on Ethereum Sepolia (18 decimals)
 pnpm start generate-mint \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -r 0x1234567890123456789012345678901234567890 \
+  -t $ETH_TOKEN_ADDRESS \
+  -r $RECEIVER_ADDRESS \
   -a 1000000000000000000000 \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-mint.json
+
+# Mint 1000 tokens on Base Sepolia (18 decimals)
+pnpm start generate-mint \
+  -t $BASE_TOKEN_ADDRESS \
+  -r $RECEIVER_ADDRESS \
+  -a 1000000000000000000000 \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-mint.json
 ```
 
 ### generate-accept-ownership
 
-Accept ownership of a contract using the two-step ownership transfer pattern.
+Accept ownership of a contract after a two-step ownership transfer.
 
-> **When to use:** After deploying a token and pool via `generate-token-deployment`, the TokenPoolFactory sets your Safe as `pendingOwner`. You must accept ownership before calling owner-only functions like `applyChainUpdates`.
+> **When to use:** After deploying via `generate-token-deployment` or `generate-pool-deployment`, the TokenPoolFactory initiates ownership transfers. You must accept before calling owner-only functions like `applyChainUpdates`.
+>
+> **Important:** CrossChainToken 2.0.0 uses OpenZeppelin `AccessControlDefaultAdminRules` — pass `--method default-admin` so the tool calls `acceptDefaultAdminTransfer()`. TokenPools and ERC20LockBoxes use the Chainlink two-step Ownable pattern — use the default (`--method ownable`, which calls `acceptOwnership()`).
 
 **Usage:**
 
 ```bash
 pnpm start generate-accept-ownership \
   -a <contract-address> \
+  [--method ownable|default-admin] \
   [-f calldata|safe-json|json] \
   [-s <safe-address>] \
   [-w <owner-address>] \
@@ -639,6 +855,7 @@ pnpm start generate-accept-ownership \
 **Options:**
 
 - `-a, --address <address>`: Contract address to accept ownership of (required)
+- `--method <type>`: `ownable` (default) calls `acceptOwnership()`; `default-admin` calls `acceptDefaultAdminTransfer()` (use for CrossChainToken)
 - `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
 - `-s, --safe <address>`: Safe address (required for safe-json)
 - `-w, --owner <address>`: Owner address (required for safe-json)
@@ -648,30 +865,65 @@ pnpm start generate-accept-ownership \
 **Examples:**
 
 ```bash
-# Accept ownership of a token
-pnpm start generate-accept-ownership \
-  -a 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532 \
-  -o output/accept-token-ownership.json
+export ETH_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
+export BASE_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
 
-# Accept ownership of a pool
+# Ethereum Sepolia: token (CrossChainToken 2.0.0 — must use --method default-admin)
 pnpm start generate-accept-ownership \
-  -a 0x1234567890123456789012345678901234567890 \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532 \
-  -o output/accept-pool-ownership.json
+  -a $ETH_TOKEN_ADDRESS \
+  --method default-admin \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-token-ownership.json
+
+# Ethereum Sepolia: lockbox (LockReleaseTokenPool only — default ownable)
+pnpm start generate-accept-ownership \
+  -a $ETH_LOCK_BOX_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-lockbox-ownership.json
+
+# Ethereum Sepolia: pool (default ownable)
+pnpm start generate-accept-ownership \
+  -a $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-pool-ownership.json
+
+# Ethereum Sepolia: hooks (AdvancedPoolHooks — default ownable)
+pnpm start generate-accept-ownership \
+  -a $ETH_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-accept-hooks-ownership.json
+
+# Base Sepolia: token
+pnpm start generate-accept-ownership \
+  -a $BASE_TOKEN_ADDRESS \
+  --method default-admin \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-token-ownership.json
+
+# Base Sepolia: lockbox (LockReleaseTokenPool only — default ownable)
+pnpm start generate-accept-ownership \
+  -a $BASE_LOCK_BOX_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-lockbox-ownership.json
+
+# Base Sepolia: pool (default ownable)
+pnpm start generate-accept-ownership \
+  -a $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-pool-ownership.json
+
+# Base Sepolia: hooks
+pnpm start generate-accept-ownership \
+  -a $BASE_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-accept-hooks-ownership.json
 ```
 
 ### generate-register-admin
 
 Register as the CCIP admin for a token via the RegistryModuleOwnerCustom contract. This is required before you can set pool configurations for tokens you own.
 
-> **When to use:** After deploying a token, you need to register as its CCIP admin in the Token Admin Registry before configuring pools. The registration method depends on how your token manages admin access.
+> **When to use:** TokenPoolFactory 2.0.0 handles admin registration automatically for tokens deployed through it. Use this command when working with tokens **not** deployed via the factory (e.g. existing or externally deployed tokens). The registration method depends on how the token manages admin access.
 
 **Usage:**
 
@@ -711,52 +963,54 @@ pnpm start generate-register-admin \
 
 **Finding the RegistryModuleOwnerCustom Address:**
 
-The RegistryModuleOwnerCustom contract address varies by chain. Find it in the CCIP API:
-- **Mainnet**: https://docs.chain.link/api/ccip/v1/chains?environment=mainnet
-- **Testnet**: https://docs.chain.link/api/ccip/v1/chains?environment=testnet
-
-Navigate to `data > evm > [chainId] > registryModuleOwnerCustom`.
+The RegistryModuleOwnerCustom contract address varies by chain. Find it in the CCIP Directory:
+- **Mainnet**: https://docs.chain.link/ccip/directory/mainnet
+- **Testnet**: https://docs.chain.link/ccip/directory/testnet
 
 **Examples:**
 
 ```bash
-# Register using owner() method (most common for Ownable tokens)
+export REGISTRY_MODULE_ADDRESS=0x...
+export TOKEN_ADDRESS=0x... # your existing token address
+
+# Register using owner() method — Ethereum Sepolia (most common for Ownable tokens)
 pnpm start generate-register-admin \
-  -m 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  -m $REGISTRY_MODULE_ADDRESS \
+  -t $TOKEN_ADDRESS \
   --method owner \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532 \
-  -o output/register-admin.json
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-register-admin.json
 
-# Register using getCCIPAdmin() method
+# Register using owner() method — Base Sepolia
 pnpm start generate-register-admin \
-  -m 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  -m $REGISTRY_MODULE_ADDRESS \
+  -t $TOKEN_ADDRESS \
+  --method owner \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-register-admin.json
+
+# Register using getCCIPAdmin() method — Ethereum Sepolia
+pnpm start generate-register-admin \
+  -m $REGISTRY_MODULE_ADDRESS \
+  -t $TOKEN_ADDRESS \
   --method get-ccip-admin \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-register-admin-ccip.json
 
-# Register using AccessControl DEFAULT_ADMIN_ROLE
+# Register using AccessControl DEFAULT_ADMIN_ROLE — Ethereum Sepolia
 pnpm start generate-register-admin \
-  -m 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  -m $REGISTRY_MODULE_ADDRESS \
+  -t $TOKEN_ADDRESS \
   --method access-control \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-register-admin-ac.json
 ```
 
 ### generate-token-admin-registry
 
 Interact with the TokenAdminRegistry contract to manage pool associations and admin role transfers for tokens.
 
-> **When to use:** After registering as CCIP admin, use this command to set the pool for your token, transfer admin role to another address, or accept an admin role that was transferred to you.
+> **When to use:** TokenPoolFactory 2.0.0 sets the initial pool automatically at deployment time and nominates your Safe as the pending CCIP admin — use `accept-admin` to claim it (see Quick Start Step 3). Also use this command to **re-link a pool after upgrading** to a new pool version, or to transfer the admin role to another address.
 
 **Usage:**
 
@@ -800,49 +1054,57 @@ pnpm start generate-token-admin-registry \
 
 **Finding the TokenAdminRegistry Address:**
 
-The TokenAdminRegistry contract address varies by chain. Find it in the CCIP API:
-- **Mainnet**: https://docs.chain.link/api/ccip/v1/chains?environment=mainnet
-- **Testnet**: https://docs.chain.link/api/ccip/v1/chains?environment=testnet
-
-Navigate to `data > evm > [chainId] > tokenAdminRegistry`.
+The TokenAdminRegistry contract address varies by chain. Find it in the CCIP Directory:
+- **Mainnet**: https://docs.chain.link/ccip/directory/mainnet
+- **Testnet**: https://docs.chain.link/ccip/directory/testnet
 
 **Examples:**
 
 ```bash
-# Set pool for a token
+export NEW_ADMIN_ADDRESS=0xNewAdminAddress123456789012345678901234
+
+# Set pool — Ethereum Sepolia
 pnpm start generate-token-admin-registry \
-  --token-admin-registry 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  --token 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  --token-admin-registry $ETH_REGISTRY \
+  --token $ETH_TOKEN_ADDRESS \
   --method set-pool \
-  --pool 0x1234567890123456789012345678901234567890 \
-  --format safe-json \
-  --safe 0xYourSafe \
-  --owner 0xYourOwner \
-  --chain-id 84532 \
-  --output output/set-pool.json
+  --pool $ETH_POOL_ADDRESS \
+  --format safe-json --safe $SAFE_ADDRESS --owner $OWNER_ADDRESS --chain-id $ETH_CHAIN_ID \
+  --output output/eth-set-pool.json
 
-# Transfer admin role to a new address (initiates two-step transfer)
+# Set pool — Base Sepolia
 pnpm start generate-token-admin-registry \
-  --token-admin-registry 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  --token 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  --token-admin-registry $BASE_REGISTRY \
+  --token $BASE_TOKEN_ADDRESS \
+  --method set-pool \
+  --pool $BASE_POOL_ADDRESS \
+  --format safe-json --safe $SAFE_ADDRESS --owner $OWNER_ADDRESS --chain-id $BASE_CHAIN_ID \
+  --output output/base-set-pool.json
+
+# Transfer admin role to a new address — Ethereum Sepolia (initiates two-step transfer)
+pnpm start generate-token-admin-registry \
+  --token-admin-registry $ETH_REGISTRY \
+  --token $ETH_TOKEN_ADDRESS \
   --method transfer-admin \
-  --new-admin 0xNewAdminAddress123456789012345678901234 \
-  --format safe-json \
-  --safe 0xYourSafe \
-  --owner 0xYourOwner \
-  --chain-id 84532 \
-  --output output/transfer-admin.json
+  --new-admin $NEW_ADMIN_ADDRESS \
+  --format safe-json --safe $SAFE_ADDRESS --owner $OWNER_ADDRESS --chain-id $ETH_CHAIN_ID \
+  --output output/eth-transfer-admin.json
 
-# Accept admin role for a token (called by the new admin after transfer)
+# Accept admin role — Ethereum Sepolia (called by the new admin after transfer)
 pnpm start generate-token-admin-registry \
-  --token-admin-registry 0x62e731218d0D47305aba2BE3751E7EE9E5520790 \
-  --token 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
+  --token-admin-registry $ETH_REGISTRY \
+  --token $ETH_TOKEN_ADDRESS \
   --method accept-admin \
-  --format safe-json \
-  --safe 0xNewAdminSafe \
-  --owner 0xNewAdminOwner \
-  --chain-id 84532 \
-  --output output/accept-admin.json
+  --format safe-json --safe $NEW_ADMIN_ADDRESS --owner $NEW_ADMIN_ADDRESS --chain-id $ETH_CHAIN_ID \
+  --output output/eth-accept-admin.json
+
+# Accept admin role — Base Sepolia
+pnpm start generate-token-admin-registry \
+  --token-admin-registry $BASE_REGISTRY \
+  --token $BASE_TOKEN_ADDRESS \
+  --method accept-admin \
+  --format safe-json --safe $NEW_ADMIN_ADDRESS --owner $NEW_ADMIN_ADDRESS --chain-id $BASE_CHAIN_ID \
+  --output output/base-accept-admin.json
 ```
 
 **Admin Role Transfer Process:**
@@ -858,7 +1120,7 @@ This prevents accidental transfers to incorrect addresses.
 
 Grant or revoke mint and/or burn permissions to/from a TokenPool.
 
-> **When to use:** This command is only needed when deploying a pool for an **existing token** (via `generate-pool-deployment`). When deploying a new token + pool together (via `generate-token-deployment`), the TokenPoolFactory automatically grants mint/burn roles to the pool.
+> **When to use:** This command is only needed when deploying a **BurnMintTokenPool** for an existing token (via `generate-pool-deployment`). When deploying a new token + pool together (via `generate-token-deployment`), the TokenPoolFactory automatically grants mint/burn roles to the pool. `LockReleaseTokenPool` does not burn or mint tokens, so no roles need to be granted.
 
 **Usage:**
 
@@ -890,79 +1152,76 @@ pnpm start generate-grant-roles \
 **Granting Roles:**
 
 ```bash
-# Grant both mint and burn roles (1 transaction)
+# Grant both mint and burn roles — Ethereum Sepolia (1 transaction)
 pnpm start generate-grant-roles \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -p 0x1234567890123456789012345678901234567890 \
-  --action grant \
-  --role-type both \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -t $ETH_TOKEN_ADDRESS -p $ETH_POOL_ADDRESS \
+  --action grant --role-type both \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-grant-roles-both.json
 
-# Grant mint role only
+# Grant both mint and burn roles — Base Sepolia
 pnpm start generate-grant-roles \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -p 0x1234567890123456789012345678901234567890 \
-  --action grant \
-  --role-type mint \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -t $BASE_TOKEN_ADDRESS -p $BASE_POOL_ADDRESS \
+  --action grant --role-type both \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-grant-roles-both.json
+
+# Grant mint role only — Ethereum Sepolia
+pnpm start generate-grant-roles \
+  -t $ETH_TOKEN_ADDRESS -p $ETH_POOL_ADDRESS \
+  --action grant --role-type mint \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-grant-role-mint.json
 ```
 
 **Revoking Roles:**
 
 ```bash
-# Revoke both mint and burn roles (2 transactions - executed atomically in Safe)
+# Revoke both mint and burn roles — Ethereum Sepolia (2 transactions - executed atomically in Safe)
 pnpm start generate-grant-roles \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -p 0x1234567890123456789012345678901234567890 \
-  --action revoke \
-  --role-type both \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -t $ETH_TOKEN_ADDRESS -p $ETH_POOL_ADDRESS \
+  --action revoke --role-type both \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-revoke-roles-both.json
 
-# Revoke mint role only
+# Revoke both mint and burn roles — Base Sepolia
 pnpm start generate-grant-roles \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -p 0x1234567890123456789012345678901234567890 \
-  --action revoke \
-  --role-type mint \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -t $BASE_TOKEN_ADDRESS -p $BASE_POOL_ADDRESS \
+  --action revoke --role-type both \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-revoke-roles-both.json
 
-# Revoke burn role only
+# Revoke mint role only — Ethereum Sepolia
 pnpm start generate-grant-roles \
-  -t 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  -p 0x1234567890123456789012345678901234567890 \
-  --action revoke \
-  --role-type burn \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532
+  -t $ETH_TOKEN_ADDRESS -p $ETH_POOL_ADDRESS \
+  --action revoke --role-type mint \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-revoke-role-mint.json
+
+# Revoke burn role only — Ethereum Sepolia
+pnpm start generate-grant-roles \
+  -t $ETH_TOKEN_ADDRESS -p $ETH_POOL_ADDRESS \
+  --action revoke --role-type burn \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-revoke-role-burn.json
 ```
 
 **Important Notes:**
 
 - **Revoking both roles**: When using `--action revoke --role-type both`, the tool generates **TWO transactions** that will be executed atomically in Safe:
-  1. `revokeMintRole(pool)` - Removes minting permission
-  2. `revokeBurnRole(pool)` - Removes burning permission
+  1. `revokeRole(MINTER_ROLE, pool)` - Removes minting permission
+  2. `revokeRole(BURNER_ROLE, pool)` - Removes burning permission
 
-  This is because the BurnMintERC20 contract provides separate revoke functions but no combined `revokeMintAndBurnRoles()` function (unlike grant operations which have `grantMintAndBurnRoles()`).
+  This is because CrossChainToken uses OpenZeppelin AccessControl's generic `revokeRole` and provides no combined revoke convenience function (unlike grant operations which have `grantMintAndBurnRoles()`).
 
 - **Backward compatibility**: The `--action` flag defaults to `grant`, so existing scripts continue to work without modification.
 
 ### generate-allow-list-updates
 
-Update the sender allow list for a TokenPool. The allow list restricts which addresses can initiate cross-chain transfers through the pool.
+Update the sender allow list for a TokenPool. Supports two modes:
+
+- **v1 pool direct** (default): calls `applyAllowListUpdates` on the pool contract itself. Use with TokenPool v1.
+- **v2 hooks** (`--hooks`): calls `applyAllowListUpdates` on an `AdvancedPoolHooks` contract. Use with TokenPool v2 after deploying and wiring the hooks contract via `generate-update-advanced-pool-hooks`.
 
 **Usage:**
 
@@ -970,6 +1229,7 @@ Update the sender allow list for a TokenPool. The allow list restricts which add
 pnpm start generate-allow-list-updates \
   -i <input-json-path> \
   -p <pool-address> \
+  [-k <hooks-address>] \
   [-f calldata|safe-json|json] \
   [-s <safe-address>] \
   [-w <owner-address>] \
@@ -981,22 +1241,22 @@ pnpm start generate-allow-list-updates \
 
 - `-i, --input <path>`: Path to input JSON file (required)
 - `-p, --pool <address>`: Token pool contract address (required)
-- `-f, --format <type>`: Output format - `calldata` or `safe-json` (default: `calldata`)
+- `-k, --hooks <address>`: AdvancedPoolHooks contract address (optional; if omitted, targets pool directly in v1 mode)
+- `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
 - `-s, --safe <address>`: Safe address (required for safe-json)
 - `-w, --owner <address>`: Owner address (required for safe-json)
 - `-c, --chain-id <id>`: Chain ID (required for safe-json)
 - `-o, --output <path>`: Output file (optional, defaults to stdout)
 
-**Input JSON** (see `examples/allow-list-updates.json`):
+**Write input file:**
 
-```json
+```bash
+cat > input/allow-list-updates.json << EOF
 {
-  "removes": ["0x1234567890123456789012345678901234567890"],
-  "adds": [
-    "0x779877A7B0D9E8603169DdbD7836e478b4624789",
-    "0xa469F39796Cad956bE2E51117693880dB3E6438d"
-  ]
+  "removes": [],
+  "adds": ["$SAFE_ADDRESS"]
 }
+EOF
 ```
 
 **Parameters:**
@@ -1004,17 +1264,45 @@ pnpm start generate-allow-list-updates \
 - `removes`: Addresses to remove from allow list (optional, defaults to `[]`)
 - `adds`: Addresses to add to allow list (optional, defaults to `[]`)
 
-**Example:**
+**Example (v1 pool direct):**
 
 ```bash
+# Ethereum Sepolia
 pnpm start generate-allow-list-updates \
-  -i examples/allow-list-updates.json \
-  -p 0x1234567890123456789012345678901234567890 \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532 \
-  -o output/allow-list-updates.json
+  -i input/allow-list-updates.json \
+  -p $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-allow-list-updates.json
+
+# Base Sepolia
+pnpm start generate-allow-list-updates \
+  -i input/allow-list-updates.json \
+  -p $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-allow-list-updates.json
+```
+
+**Example (v2 AdvancedPoolHooks):**
+
+```bash
+export ETH_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
+export BASE_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
+
+# Ethereum Sepolia
+pnpm start generate-allow-list-updates \
+  -i input/allow-list-updates.json \
+  -p $ETH_POOL_ADDRESS \
+  -k $ETH_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-allow-list-updates.json
+
+# Base Sepolia
+pnpm start generate-allow-list-updates \
+  -i input/allow-list-updates.json \
+  -p $BASE_POOL_ADDRESS \
+  -k $BASE_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-allow-list-updates.json
 ```
 
 ### generate-rate-limiter-config
@@ -1038,15 +1326,16 @@ pnpm start generate-rate-limiter-config \
 
 - `-i, --input <path>`: Path to input JSON file (required)
 - `-p, --pool <address>`: Token pool contract address (required)
-- `-f, --format <type>`: Output format - `calldata` or `safe-json` (default: `calldata`)
+- `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
 - `-s, --safe <address>`: Safe address (required for safe-json)
 - `-w, --owner <address>`: Owner address (required for safe-json)
 - `-c, --chain-id <id>`: Chain ID (required for safe-json)
 - `-o, --output <path>`: Output file (optional, defaults to stdout)
 
-**Input JSON** (see `examples/rate-limiter-config.json`):
+**Write input file:**
 
-```json
+```bash
+cat > input/rate-limiter-config.json << 'EOF'
 {
   "remoteChainSelector": "3478487238524512106",
   "outboundConfig": {
@@ -1060,11 +1349,12 @@ pnpm start generate-rate-limiter-config \
     "rate": "100000000000000000000"
   }
 }
+EOF
 ```
 
 **Parameters:**
 
-- `remoteChainSelector`: Chain selector (find at [CCIP API](#finding-chain-selectors-and-factory-addresses))
+- `remoteChainSelector`: Chain selector (find at [CCIP Directory](#finding-chain-selectors-and-factory-addresses))
 - `outboundConfig`: Rate limiter for tokens sent TO remote chain
 - `inboundConfig`: Rate limiter for tokens received FROM remote chain
 
@@ -1078,24 +1368,199 @@ pnpm start generate-rate-limiter-config \
 
 See [Input File Reference](#input-file-reference) for wei conversion and recommended values.
 
-**Example:**
+**Examples:**
 
 ```bash
+# Ethereum Sepolia
 pnpm start generate-rate-limiter-config \
-  -i examples/rate-limiter-config.json \
-  -p 0x1234567890123456789012345678901234567890 \
-  -f safe-json \
-  -s 0xYourSafe \
-  -w 0xYourOwner \
-  -c 84532 \
-  -o output/rate-limiter-config.json
+  -i input/rate-limiter-config.json \
+  -p $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-rate-limiter-config.json
+
+# Base Sepolia
+pnpm start generate-rate-limiter-config \
+  -i input/rate-limiter-config.json \
+  -p $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-rate-limiter-config.json
 ```
+
+### generate-finality-config
+
+Configure the allowed finality mode on a TokenPool v2 contract. Controls whether fast-finality transfers (FTF) are enabled and under what conditions.
+
+TokenPool v2 encodes the finality mode as a `bytes4` value using the FinalityCodec library:
+
+| Mode | Value | Meaning |
+|------|-------|---------|
+| `WAIT_FOR_FINALITY` | `0x00000000` | Default — full finality required, FTF disabled |
+| `BLOCK_DEPTH(N)` | `0x0000NNNN` | FTF allowed after N block confirmations (1–65535) |
+| `WAIT_FOR_SAFE` | `0x00010000` | FTF allowed once the `safe` head is reached |
+| Combined | `0x0001NNNN` | Both BLOCK_DEPTH and WAIT_FOR_SAFE active simultaneously |
+
+Optionally generates a second transaction to configure a dedicated FTF token bucket rate limit for a specific remote chain (`setRateLimitConfig` with `fastFinality: true`). Without it, fast-finality transfers share the same token bucket as the standard full-finality rate limits configured via `generate-chain-update`.
+
+**Usage:**
+
+```bash
+pnpm start generate-finality-config \
+  --pool <pool-address> \
+  [--blockdepth <n>] \
+  [--wait-for-safe] \
+  [--chain-selector <selector>] \
+  [--outbound-capacity <amount>] [--outbound-rate <amount>] [--outbound-enabled <bool>] \
+  [--inbound-capacity <amount>] [--inbound-rate <amount>] [--inbound-enabled <bool>] \
+  [--format calldata|safe-json|json] \
+  [--safe <safe-address>] \
+  [--owner <owner-address>] \
+  [--chain-id <chain-id>] \
+  [--output <output-file>]
+```
+
+**Options:**
+
+- `--pool <address>`: TokenPool contract address (required)
+- `--blockdepth <n>`: Block depth for fast-finality (1–65535). Omit to reset to `WAIT_FOR_FINALITY`.
+- `--wait-for-safe`: Enable `WAIT_FOR_SAFE` mode. Can be combined with `--blockdepth`.
+- `--chain-selector <selector>`: Remote chain selector for FTF rate limits (required if any rate limit option is set)
+- `--outbound-capacity <amount>`: Outbound FTF token bucket capacity (wei)
+- `--outbound-rate <amount>`: Outbound FTF token bucket rate in tokens/second (wei)
+- `--outbound-enabled <bool>`: Enable outbound FTF bucket (default: `true` when `--chain-selector` is set)
+- `--inbound-capacity <amount>`: Inbound FTF token bucket capacity (wei)
+- `--inbound-rate <amount>`: Inbound FTF token bucket rate in tokens/second (wei)
+- `--inbound-enabled <bool>`: Enable inbound FTF bucket (default: `true` when `--chain-selector` is set)
+- `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
+- `-s, --safe <address>`: Safe address (required for safe-json)
+- `-w, --owner <address>`: Owner address (required for safe-json)
+- `-c, --chain-id <id>`: Chain ID (required for safe-json)
+- `-o, --output <path>`: Output file (optional, defaults to stdout)
+
+**Examples:**
+
+```bash
+# Reset to full finality — Ethereum Sepolia
+pnpm start generate-finality-config \
+  --pool $ETH_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-finality-config.json
+
+# Reset to full finality — Base Sepolia
+pnpm start generate-finality-config \
+  --pool $BASE_POOL_ADDRESS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-finality-config.json
+
+# Enable BLOCK_DEPTH(5) — Ethereum Sepolia
+pnpm start generate-finality-config \
+  --pool $ETH_POOL_ADDRESS --blockdepth 5 \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-finality-config.json
+
+# Enable BLOCK_DEPTH(5) — Base Sepolia
+pnpm start generate-finality-config \
+  --pool $BASE_POOL_ADDRESS --blockdepth 5 \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-finality-config.json
+
+# Enable WAIT_FOR_SAFE — Ethereum Sepolia
+pnpm start generate-finality-config \
+  --pool $ETH_POOL_ADDRESS --wait-for-safe \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-finality-config.json
+
+# Enable both BLOCK_DEPTH(5) and WAIT_FOR_SAFE (value: 0x00010005) — Ethereum Sepolia
+pnpm start generate-finality-config \
+  --pool $ETH_POOL_ADDRESS --blockdepth 5 --wait-for-safe \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-finality-config.json
+
+# Enable BLOCK_DEPTH(5) and configure FTF rate limits — Base Sepolia (2 transactions)
+pnpm start generate-finality-config \
+  --pool $BASE_POOL_ADDRESS \
+  --blockdepth 5 \
+  --chain-selector 16015286601757825753 \
+  --outbound-capacity 100000000000000000000000 \
+  --outbound-rate 1000000000000000000000 \
+  --outbound-enabled true \
+  --inbound-capacity 100000000000000000000000 \
+  --inbound-rate 1000000000000000000000 \
+  --inbound-enabled true \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-finality-config.json
+```
+
+**Transaction count:**
+
+- Without `--chain-selector`: **1 transaction** — `setAllowedFinalityConfig(bytes4)`
+- With `--chain-selector` *(recommended when enabling FTF)*: **2 transactions** — `setAllowedFinalityConfig(bytes4)` + `setRateLimitConfig([{..., fastFinality: true}])`
+
+---
+
+### generate-update-advanced-pool-hooks
+
+Set or remove the `AdvancedPoolHooks` contract on a TokenPool v2. The hooks contract handles allow-list management (`applyAllowListUpdates`) independently of the pool. Must be called before using `generate-allow-list-updates` with `--hooks`.
+
+Pass the zero address (`0x0000000000000000000000000000000000000000`) to remove a previously set hooks contract.
+
+**Usage:**
+
+```bash
+pnpm start generate-update-advanced-pool-hooks \
+  --pool <pool-address> \
+  --hooks <hooks-address> \
+  [-f calldata|safe-json|json] \
+  [-s <safe-address>] \
+  [-w <owner-address>] \
+  [-c <chain-id>] \
+  [-o <output-file>]
+```
+
+**Options:**
+
+- `-p, --pool <address>`: TokenPool v2 contract address (required)
+- `-k, --hooks <address>`: AdvancedPoolHooks contract address, or zero address to remove (required)
+- `-f, --format <type>`: `calldata`, `safe-json`, or `json` (default: `calldata`)
+- `-s, --safe <address>`: Safe address (required for safe-json)
+- `-w, --owner <address>`: Owner address (required for safe-json)
+- `-c, --chain-id <id>`: Chain ID (required for safe-json)
+- `-o, --output <path>`: Output file (optional, defaults to stdout)
+
+**Examples:**
+
+```bash
+export ETH_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
+export BASE_POOL_HOOKS=0xabcdefabcdefabcdefabcdefabcdefabcdefabcd
+
+# Set the hooks contract — Ethereum Sepolia
+pnpm start generate-update-advanced-pool-hooks \
+  --pool $ETH_POOL_ADDRESS \
+  --hooks $ETH_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-update-hooks.json
+
+# Set the hooks contract — Base Sepolia
+pnpm start generate-update-advanced-pool-hooks \
+  --pool $BASE_POOL_ADDRESS \
+  --hooks $BASE_POOL_HOOKS \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID \
+  -o output/base-update-hooks.json
+
+# Remove the hooks contract — Ethereum Sepolia
+pnpm start generate-update-advanced-pool-hooks \
+  --pool $ETH_POOL_ADDRESS \
+  --hooks 0x0000000000000000000000000000000000000000 \
+  -f safe-json -s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $ETH_CHAIN_ID \
+  -o output/eth-remove-hooks.json
+```
+
+---
 
 ### check-roles
 
 Query a token contract to check if an account has MINTER_ROLE and BURNER_ROLE. This is a read-only command that connects to the chain via RPC.
 
-Works with BurnMintERC20 tokens and any token contract implementing the same AccessControl role pattern (roles defined as `keccak256("MINTER_ROLE")` and `keccak256("BURNER_ROLE")`).
+Works with CrossChainToken and any token contract implementing the same AccessControl role pattern (roles defined as `keccak256("MINTER_ROLE")` and `keccak256("BURNER_ROLE")`).
 
 **Usage:**
 
@@ -1115,18 +1580,22 @@ pnpm start check-roles \
 **Example:**
 
 ```bash
+export RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
+export TOKEN_ADDRESS=0x5555555555555555555555555555555555555555
+export ACCOUNT_ADDRESS=0x1234567890123456789012345678901234567890
+
 # Check if a pool has mint/burn roles on a token
 pnpm start check-roles \
-  --rpc-url https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY \
-  --token 0x779877A7B0D9E8603169DdbD7836e478b4624789 \
-  --account 0x1234567890123456789012345678901234567890
+  --rpc-url $RPC_URL \
+  --token $TOKEN_ADDRESS \
+  --account $ACCOUNT_ADDRESS
 ```
 
 **Output:**
 
 ```
 Checking roles on token contract...
-Token:   0x779877A7B0D9E8603169DdbD7836e478b4624789
+Token:   0x5555555555555555555555555555555555555555
 Account: 0x1234567890123456789012345678901234567890
 
 Results:
@@ -1159,18 +1628,20 @@ pnpm start check-owner \
 **Example:**
 
 ```bash
-# Check the owner of a token pool
+export RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
+export CONTRACT_ADDRESS=0x8888888888888888888888888888888888888888
+
 pnpm start check-owner \
-  --rpc-url https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY \
-  --contract 0xe32f76f9fbdd2951465c9368635cf2c147c73071
+  --rpc-url $RPC_URL \
+  --contract $CONTRACT_ADDRESS
 ```
 
 **Output:**
 
 ```
 Checking owner of contract...
-Contract: 0xe32f76f9fbdd2951465c9368635cf2c147c73071
-Owner:    0x9d087fC03ae39b088326b67fA3C788236645b717
+Contract: 0x8888888888888888888888888888888888888888
+Owner:    0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ```
 
 ### check-pool-config
@@ -1197,17 +1668,20 @@ pnpm start check-pool-config \
 **Example - Check all supported chains:**
 
 ```bash
+export RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
+export POOL_ADDRESS=0x8888888888888888888888888888888888888888
+
 pnpm start check-pool-config \
-  --rpc-url https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY \
-  --pool 0xe32f76f9fbdd2951465c9368635cf2c147c73071
+  --rpc-url $RPC_URL \
+  --pool $POOL_ADDRESS
 ```
 
 **Example - Check specific chains:**
 
 ```bash
 pnpm start check-pool-config \
-  --rpc-url https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY \
-  --pool 0xe32f76f9fbdd2951465c9368635cf2c147c73071 \
+  --rpc-url $RPC_URL \
+  --pool $POOL_ADDRESS \
   --chains 4949039107694359620,5009297550715157269
 ```
 
@@ -1215,7 +1689,7 @@ pnpm start check-pool-config \
 
 The command outputs:
 
-1. **Pool basic info**: token address, decimals, owner, router, RMN proxy, rate limit admin, type/version, allow list status
+1. **Pool basic info**: token address, decimals, owner, router, RMN proxy, rate limit admin, fee admin, type/version
 2. **Supported chains count**: Number of configured remote chains
 3. **Per-chain configuration**: For each chain:
    - Chain selector
@@ -1226,21 +1700,21 @@ The command outputs:
 
 ```
 Pool basic info:
-  pool: 0xe32f76f9fbdd2951465c9368635cf2c147c73071
-  token: 0x7A46328746F1625Bd5B4b07129d0477fCa099127
+  pool: 0x8888888888888888888888888888888888888888
+  token: 0x9999999999999999999999999999999999999999
   decimals: 18
-  owner: 0x9d087fC03ae39b088326b67fA3C788236645b717
-  router: 0x0BF3dE8c5D3e8A2B34D2BEeB17ABfCeBaf363A59
-  rmnProxy: 0xba3f6251de62dED61Ff98590cB2fDf6871FbB991
+  owner: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  router: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  rmnProxy: 0xcccccccccccccccccccccccccccccccccccccccc
   rateLimitAdmin: 0x0000000000000000000000000000000000000000
-  typeAndVersion: BurnMintTokenPool 1.6.1
-  allowListEnabled: false
+  feeAdmin: 0x0000000000000000000000000000000000000000
+  typeAndVersion: BurnMintTokenPool 2.0.0
 
 Supported chains: 4
 
 Chain 4949039107694359620 configuration:
-  remotePools: ["0x0000000000000000000000002d29d728c48c3f75e221d28d844e2bdfe5656bfc"]
-  remoteToken: 0x00000000000000000000000061e030a56d33e8260fdd81f03b162a79fe3449cd
+  remotePools: ["0x0000000000000000000000008888888888888888888888888888888888888888"]
+  remoteToken: 0x0000000000000000000000009999999999999999999999999999999999999999
   outboundRateLimiter:
     isEnabled: true
     capacity: 2000000000000000000000000
@@ -1277,10 +1751,14 @@ pnpm start check-token-admin-registry \
 **Example:**
 
 ```bash
+export RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
+export TOKEN_ADMIN_REGISTRY=0xdddddddddddddddddddddddddddddddddddddddd
+export TOKEN_ADDRESS=0x9999999999999999999999999999999999999999
+
 pnpm start check-token-admin-registry \
-  --rpc-url https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY \
-  --token-admin-registry 0x95F29FEE11c5C55d26cCcf1DB6772DE953B37B82 \
-  --token 0x7A46328746F1625Bd5B4b07129d0477fCa099127
+  --rpc-url $RPC_URL \
+  --token-admin-registry $TOKEN_ADMIN_REGISTRY \
+  --token $TOKEN_ADDRESS
 ```
 
 **Output:**
@@ -1295,14 +1773,14 @@ The command outputs:
 
 ```
 Checking TokenAdminRegistry configuration...
-  registry: 0x95F29FEE11c5C55d26cCcf1DB6772DE953B37B82
-  token: 0x7A46328746F1625Bd5B4b07129d0477fCa099127
+  registry: 0xdddddddddddddddddddddddddddddddddddddddd
+  token: 0x9999999999999999999999999999999999999999
 
 TokenAdminRegistry configuration:
-  token: 0x7A46328746F1625Bd5B4b07129d0477fCa099127
-  administrator: 0x9d087fC03ae39b088326b67fA3C788236645b717
+  token: 0x9999999999999999999999999999999999999999
+  administrator: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   pendingAdministrator: (none)
-  tokenPool: 0xe32f76f9fbDd2951465c9368635cF2c147c73071
+  tokenPool: 0x8888888888888888888888888888888888888888
 
 Token is fully configured with admin and pool
 ```
@@ -1330,11 +1808,11 @@ You can configure multiple pool addresses for a single remote chain. This is use
 {
   "remoteChainSelector": "16015286601757825753",
   "remotePoolAddresses": [
-    "0x779877A7B0D9E8603169DdbD7836e478b4624789",
+    "0x5555555555555555555555555555555555555555",
     "0x1234567890123456789012345678901234567890",
-    "0xa469F39796Cad956bE2E51117693880dB3E6438d"
+    "0x7777777777777777777777777777777777777777"
   ],
-  "remoteTokenAddress": "0xFd57b4ddBf88a4e07fF4e34C487b99af2Fe82a05",
+  "remoteTokenAddress": "0x6666666666666666666666666666666666666666",
   "outboundRateLimiterConfig": { ... },
   "inboundRateLimiterConfig": { ... },
   "remoteChainType": "evm"
@@ -1347,7 +1825,7 @@ Configure cross-chain connections between EVM and Solana chains.
 
 **Address Formats:**
 
-- **EVM**: Standard 20-byte Ethereum addresses (e.g., `0x779877A7B0D9E8603169DdbD7836e478b4624789`)
+- **EVM**: Standard 20-byte Ethereum addresses (e.g., `0x5555555555555555555555555555555555555555`)
 - **SVM**: 32-byte Solana public keys in base58 format (e.g., `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`)
 
 **Example - Ethereum → Solana:**
@@ -1388,8 +1866,8 @@ Add and remove chains in a single transaction:
   [
     {
       "remoteChainSelector": "16015286601757825753",
-      "remotePoolAddresses": ["0x779877A7B0D9E8603169DdbD7836e478b4624789"],
-      "remoteTokenAddress": "0xFd57b4ddBf88a4e07fF4e34C487b99af2Fe82a05",
+      "remotePoolAddresses": ["0x5555555555555555555555555555555555555555"],
+      "remoteTokenAddress": "0x6666666666666666666666666666666666666666",
       "outboundRateLimiterConfig": { ... },
       "inboundRateLimiterConfig": { ... },
       "remoteChainType": "evm"
@@ -1493,7 +1971,7 @@ Wallet-agnostic JSON containing the core transaction fields. Use with any SDK or
 
 ```json
 {
-  "to": "0x779877A7B0D9E8603169DdbD7836e478b4624789",
+  "to": "0x5555555555555555555555555555555555555555",
   "value": "0",
   "data": "0x40c10f19000000000000000000000000..."
 }
@@ -1504,12 +1982,12 @@ Wallet-agnostic JSON containing the core transaction fields. Use with any SDK or
 ```json
 [
   {
-    "to": "0x779877A7B0D9E8603169DdbD7836e478b4624789",
+    "to": "0x5555555555555555555555555555555555555555",
     "value": "0",
     "data": "0x..."
   },
   {
-    "to": "0x779877A7B0D9E8603169DdbD7836e478b4624789",
+    "to": "0x5555555555555555555555555555555555555555",
     "value": "0",
     "data": "0x..."
   }
@@ -1553,7 +2031,7 @@ await tx.wait();
 **Solution**: Add all three options:
 
 ```bash
--s YOUR_SAFE_ADDRESS -w YOUR_OWNER_ADDRESS -c CHAIN_ID
+-s $SAFE_ADDRESS -w $OWNER_ADDRESS -c $BASE_CHAIN_ID
 ```
 
 ### "Failed to parse or validate input JSON"
@@ -1576,8 +2054,8 @@ await tx.wait();
 
 ```bash
 pnpm start generate-grant-roles \
-  -t TOKEN_ADDRESS \
-  -p POOL_OR_MINTER_ADDRESS \
+  -t $TOKEN_ADDRESS \
+  -p $POOL_ADDRESS \
   --role-type mint
 ```
 
@@ -1618,7 +2096,7 @@ pnpm typechain
 ```
 .
 ├── abis/                   # Contract ABIs
-├── examples/               # Example input JSON files
+├── examples/               # Reference example input JSON files
 │   ├── token-and-pool-deployment.json
 │   ├── token-deployment-with-remote.json
 │   ├── pool-deployment.json
@@ -1628,14 +2106,15 @@ pnpm typechain
 │   ├── grant-roles.json
 │   ├── revoke-roles.json
 │   └── mint.json
-├── src/
-│   ├── cli.ts             # CLI entry point
-│   ├── constants/         # Bytecodes and constants
-│   ├── generators/        # Transaction generators
-│   ├── types/             # TypeScript types and Zod schemas
-│   ├── typechain/         # Generated contract types
-│   └── utils/             # Utility functions
-└── output/                # Generated transaction files
+├── input/                  # Your working input JSON files (write here with cat >)
+├── output/                 # Generated transaction JSON files (Safe, calldata, json)
+└── src/
+    ├── cli.ts             # CLI entry point
+    ├── constants/         # Bytecodes and constants
+    ├── generators/        # Transaction generators
+    ├── types/             # TypeScript types and Zod schemas
+    ├── typechain/         # Generated contract types
+    └── utils/             # Utility functions
 ```
 
 ## Additional Resources

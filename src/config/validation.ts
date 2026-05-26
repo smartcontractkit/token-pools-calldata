@@ -175,6 +175,9 @@ export const VALIDATION_ERRORS = {
   /** Error when pool contract address is invalid or malformed */
   INVALID_POOL_ADDRESS: 'Invalid pool address',
 
+  /** Error when AdvancedPoolHooks contract address is invalid or malformed */
+  INVALID_HOOKS_ADDRESS: 'Invalid hooks contract address',
+
   /** Error when factory contract address is invalid or malformed */
   INVALID_FACTORY_ADDRESS: 'Invalid factory address',
 

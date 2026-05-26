@@ -227,7 +227,7 @@ export type DeploymentCommand = BaseCommandConfig &
  *
  * @remarks
  * Parameters:
- * - **token**: BurnMintERC20 token contract address
+ * - **token**: CrossChainToken contract address
  * - **receiver**: Address receiving the minted tokens
  * - **amount**: Amount to mint in wei (as string)
  *
@@ -293,11 +293,11 @@ export type PoolOperationCommand = BaseCommandConfig &
  * Grant roles command configuration.
  *
  * Used for `generate-grant-roles` CLI command which grants or revokes
- * mint and burn roles on BurnMintERC20 tokens.
+ * mint and burn roles on CrossChainToken contracts.
  *
  * @remarks
  * Parameters:
- * - **token**: BurnMintERC20 token contract address
+ * - **token**: CrossChainToken contract address
  * - **pool**: Pool or address receiving role grant/revoke
  * - **roleType**: Type of role(s) - 'mint', 'burn', or 'both' (defaults to 'both')
  * - **action**: 'grant' or 'revoke' (defaults to 'grant')
@@ -379,7 +379,7 @@ export type AcceptOwnershipCommand = BaseCommandConfig &
  * @remarks
  * Command Types:
  * - **chain-update**: Update TokenPool chain configurations
- * - **token-deployment**: Deploy BurnMintERC20 token with pool
+ * - **token-deployment**: Deploy CrossChainToken with pool
  * - **pool-deployment**: Deploy pool for existing token
  * - **mint**: Mint tokens to receiver
  * - **allow-list**: Update TokenPool allow list

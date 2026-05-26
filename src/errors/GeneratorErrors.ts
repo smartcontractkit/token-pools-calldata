@@ -244,7 +244,7 @@ export class ChainUpdateError extends GeneratorError {
  *
  * @remarks
  * Thrown when token minting transaction generation fails. Covers the
- * `generate-mint` command for BurnMintERC20 tokens.
+ * `generate-mint` command for CrossChainToken contracts.
  *
  * Common Causes:
  * - Invalid receiver address format
@@ -442,6 +442,43 @@ export class RegisterAdminError extends GeneratorError {
  * @public
  */
 export class TokenAdminRegistryError extends GeneratorError {
+  constructor(message: string, context?: ErrorContext, cause?: Error) {
+    super(message, GeneratorErrorCode.GENERATION_FAILED, context, cause);
+  }
+}
+
+/**
+ * Error thrown during finality config transaction generation.
+ *
+ * Used when generating transactions to configure the allowed finality mode
+ * on TokenPool contracts, including optional FTF rate limit updates.
+ * Common causes include invalid bytes4 finality values, invalid pool addresses,
+ * or invalid rate limiter parameters.
+ *
+ * @example
+ * ```typescript
+ * throw new FinalityConfigError(
+ *   'Invalid allowedFinality value',
+ *   {
+ *     allowedFinality: '0xZZZZZZZZ',
+ *     poolAddress: '0x1234567890123456789012345678901234567890'
+ *   }
+ * );
+ * ```
+ *
+ * @public
+ */
+export class FinalityConfigError extends GeneratorError {
+  constructor(message: string, context?: ErrorContext, cause?: Error) {
+    super(message, GeneratorErrorCode.GENERATION_FAILED, context, cause);
+  }
+}
+
+/**
+ * Error for updateAdvancedPoolHooks operations.
+ * @public
+ */
+export class UpdateAdvancedPoolHooksError extends GeneratorError {
   constructor(message: string, context?: ErrorContext, cause?: Error) {
     super(message, GeneratorErrorCode.GENERATION_FAILED, context, cause);
   }

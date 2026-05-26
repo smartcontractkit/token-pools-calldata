@@ -2,7 +2,7 @@
  * @fileoverview Safe Transaction Builder JSON formatter for role management transactions.
  *
  * This module formats role management transaction data into Safe Transaction Builder
- * JSON format. Handles granting and revoking MINTER_ROLE and BURNER_ROLE on BurnMintERC20
+ * JSON format. Handles granting and revoking MINTER_ROLE and BURNER_ROLE on CrossChainToken
  * tokens, supporting single and multi-transaction operations with descriptive metadata.
  *
  * @module formatters/roleManagementFormatter
@@ -22,7 +22,7 @@ import { buildMultiSafeTransactionJson } from '../utils/safeJsonBuilder';
  * and descriptive metadata for UI display.
  *
  * @remarks
- * The formatter extracts role management method fragments from the BurnMintERC20
+ * The formatter extracts role management method fragments from the CrossChainToken
  * interface and builds a complete Safe JSON structure. Supports both single-transaction
  * operations (grant mint, grant burn, revoke mint, revoke burn) and multi-transaction
  * operations (revoke both = 2 separate transactions).
@@ -54,15 +54,15 @@ export interface RoleManagementFormatter {
  *
  * Factory function that creates a formatter for converting role management transactions
  * into Safe Transaction Builder JSON format. Handles both grant and revoke operations
- * for MINTER_ROLE and BURNER_ROLE on BurnMintERC20 tokens.
+ * for MINTER_ROLE and BURNER_ROLE on CrossChainToken contracts.
  *
- * @param interfaceProvider - Provider for contract ABI interfaces (BurnMintERC20)
+ * @param interfaceProvider - Provider for contract ABI interfaces (CrossChainToken)
  *
  * @returns Formatter instance implementing {@link RoleManagementFormatter} interface
  *
  * @remarks
  * The formatter:
- * 1. Extracts role management method fragments from BurnMintERC20 interface
+ * 1. Extracts role management method fragments from CrossChainToken interface
  * 2. Builds descriptive transaction name based on action (Grant/Revoke)
  * 3. Creates human-readable description showing role type and target pool
  * 4. Includes contract method signature(s) with input types
@@ -74,9 +74,9 @@ export interface RoleManagementFormatter {
  * - **Grant mint**: 1 transaction (grantMintAndBurn with isMinter=true, isBurner=false)
  * - **Grant burn**: 1 transaction (grantMintAndBurn with isMinter=false, isBurner=true)
  * - **Grant both**: 1 transaction (grantMintAndBurn with both true)
- * - **Revoke mint**: 1 transaction (revokeMintRole)
- * - **Revoke burn**: 1 transaction (revokeBurnRole)
- * - **Revoke both**: 2 transactions (revokeMintRole + revokeBurnRole)
+ * - **Revoke mint**: 1 transaction (revokeRole with MINTER_ROLE)
+ * - **Revoke burn**: 1 transaction (revokeRole with BURNER_ROLE)
+ * - **Revoke both**: 2 transactions (revokeRole(MINTER_ROLE) + revokeRole(BURNER_ROLE))
  *
  * Role Requirements:
  * - Caller must have DEFAULT_ADMIN_ROLE on the token contract
@@ -206,10 +206,10 @@ export interface RoleManagementFormatter {
  * }, metadata);
  *
  * // Description: "Revoke mint and burn roles from pool 0xDep..."
- * // Transactions: 2 (revokeMintRole + revokeBurnRole)
+ * // Transactions: 2 (revokeRole(MINTER_ROLE) + revokeRole(BURNER_ROLE))
  * console.log(safeJson.transactions.length);              // 2
- * console.log(safeJson.transactions[0].contractMethod.name); // "revokeMintRole"
- * console.log(safeJson.transactions[1].contractMethod.name); // "revokeBurnRole"
+ * console.log(safeJson.transactions[0].contractMethod.name); // "revokeRole"
+ * console.log(safeJson.transactions[1].contractMethod.name); // "revokeRole"
  * ```
  *
  * @example
@@ -231,7 +231,7 @@ export interface RoleManagementFormatter {
  * }, metadata);
  *
  * // Description: "Revoke burn role from pool 0xPool..."
- * // Transactions: 1 (revokeBurnRole)
+ * // Transactions: 1 (revokeRole with BURNER_ROLE)
  * ```
  *
  * @see {@link RoleManagementFormatter} for interface definition
@@ -268,7 +268,7 @@ export function createRoleManagementFormatter(
         metadata,
         name: `${action} Token Pool Roles`,
         description,
-        contractInterface: interfaceProvider.getFactoryBurnMintERC20Interface(),
+        contractInterface: interfaceProvider.getCrossChainTokenInterface(),
         functionNames: result.functionNames,
       });
     },

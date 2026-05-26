@@ -186,7 +186,7 @@ export function createTransaction(options: TransactionOptions): SafeTransactionD
  * @example
  * ```typescript
  * // With complex argument types
- * const tokenInterface = new ethers.Interface(BurnMintERC20ABI);
+ * const tokenInterface = new ethers.Interface(CrossChainTokenABI);
  *
  * const mintCalldata = encodeFunctionData(
  *   tokenInterface,
@@ -277,7 +277,7 @@ export function encodeFunctionData(
  * @example
  * ```typescript
  * // With custom transaction options
- * const tokenInterface = new ethers.Interface(BurnMintERC20ABI);
+ * const tokenInterface = new ethers.Interface(CrossChainTokenABI);
  * const tokenAddress = '0x779877A7B0D9E8603169DdbD7836e478b4624789';
  *
  * const mintTransaction = createFunctionCallTransaction(

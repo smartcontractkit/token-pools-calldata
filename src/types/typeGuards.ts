@@ -24,6 +24,7 @@ import { AllowListUpdatesInput } from './allowList';
 import { SetChainRateLimiterConfigInput } from './rateLimiter';
 import { RegisterAdminInput } from './registerAdmin';
 import { TokenAdminRegistryInput } from './tokenAdminRegistry';
+import { FinalityConfigInput } from './finalityConfig';
 
 /**
  * Type guard for plain JavaScript objects.
@@ -390,4 +391,22 @@ export function isTokenAdminRegistryInput(value: unknown): value is TokenAdminRe
     typeof value.tokenAddress === 'string' &&
     typeof value.method === 'string'
   );
+}
+
+/**
+ * Type guard for FinalityConfigInput objects.
+ *
+ * Performs a lightweight structural check before full Zod schema validation.
+ * Only checks for the required `allowedFinality` field.
+ *
+ * @param value - Value to check
+ * @returns True if value has the structure of a FinalityConfigInput
+ *
+ * @see {@link finalityConfigInputSchema} for full validation
+ *
+ * @public
+ */
+export function isFinalityConfigInput(value: unknown): value is FinalityConfigInput {
+  if (!isObject(value)) return false;
+  return typeof value.allowedFinality === 'string';
 }

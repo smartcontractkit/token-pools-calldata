@@ -16,7 +16,8 @@ import { createMockInterfaceProvider } from '../helpers';
 import {
   TokenPool__factory,
   TokenPoolFactory__factory,
-  FactoryBurnMintERC20__factory,
+  TokenPoolV1__factory,
+  CrossChainToken__factory,
   RegistryModuleOwnerCustom__factory,
   TokenAdminRegistry__factory,
 } from '../../typechain';
@@ -49,6 +50,12 @@ describe('Formatters', () => {
     tokenPoolAddress: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
   };
 
+  const mockAllowListMetadata = {
+    ...mockBasicMetadata,
+    contractAddress: '0x779877A7B0D9E8603169DdbD7836e478b4624789',
+    useHooks: false,
+  };
+
   const mockRoleMetadata = {
     ...mockBasicMetadata,
     tokenAddress: '0xFd57b4ddBf88a4e07fF4e34C487b99af2Fe82a05',
@@ -57,8 +64,9 @@ describe('Formatters', () => {
   beforeEach(() => {
     mockInterfaceProvider = createMockInterfaceProvider({
       TokenPool: TokenPool__factory.createInterface(),
+      TokenPoolV1: TokenPoolV1__factory.createInterface(),
       TokenPoolFactory: TokenPoolFactory__factory.createInterface(),
-      BurnMintERC20: FactoryBurnMintERC20__factory.createInterface(),
+      CrossChainToken: CrossChainToken__factory.createInterface(),
     });
   });
 
@@ -141,7 +149,7 @@ describe('Formatters', () => {
         removes: ['0x0987654321098765432109876543210987654321'],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.name).toBe('Update Token Pool Allow List');
       expect(result.meta.description).toContain('remove 1 address');
@@ -157,7 +165,7 @@ describe('Formatters', () => {
         removes: [],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.description).toContain('add 2 addresses');
       expect(result.meta.description).not.toContain('remove');
@@ -169,7 +177,7 @@ describe('Formatters', () => {
         removes: ['0x1234567890123456789012345678901234567890'],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.description).toBe('Update allow list for token pool: remove 1 address');
       expect(result.meta.description).not.toMatch(/\badd\b/); // Match 'add' as whole word
@@ -181,7 +189,7 @@ describe('Formatters', () => {
         removes: [],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.description).toContain('no changes');
     });
@@ -192,7 +200,7 @@ describe('Formatters', () => {
         removes: [],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.description).toContain('add 1 address');
       expect(result.meta.description).not.toContain('addresses');
@@ -210,7 +218,7 @@ describe('Formatters', () => {
         ],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.meta.description).toContain('remove 2 addresses');
       expect(result.meta.description).toContain('add 2 addresses');
@@ -222,9 +230,25 @@ describe('Formatters', () => {
         removes: [],
       };
 
-      const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
+      const result = formatter.format(mockTransaction, input, mockAllowListMetadata);
 
       expect(result.transactions[0]?.contractMethod?.name).toBe('applyAllowListUpdates');
+    });
+
+    it('should not throw when removes field is omitted', () => {
+      const input = { adds: ['0x1234567890123456789012345678901234567890'] };
+
+      expect(() =>
+        formatter.format(mockTransaction, input as never, mockAllowListMetadata),
+      ).not.toThrow();
+    });
+
+    it('should not throw when adds field is omitted', () => {
+      const input = { removes: ['0x1234567890123456789012345678901234567890'] };
+
+      expect(() =>
+        formatter.format(mockTransaction, input as never, mockAllowListMetadata),
+      ).not.toThrow();
     });
   });
 
@@ -238,7 +262,7 @@ describe('Formatters', () => {
     it('should format grant mint role transaction', () => {
       const transactionResult = {
         transactions: [mockTransaction],
-        functionNames: ['grantMintRole' as const],
+        functionNames: ['grantRole' as const],
       };
 
       const params = {
@@ -257,7 +281,7 @@ describe('Formatters', () => {
     it('should format revoke burn role transaction', () => {
       const transactionResult = {
         transactions: [mockTransaction],
-        functionNames: ['revokeBurnRole' as const],
+        functionNames: ['revokeRole' as const],
       };
 
       const params = {
@@ -294,7 +318,7 @@ describe('Formatters', () => {
     it('should format revoke both roles transaction', () => {
       const transactionResult = {
         transactions: [mockTransaction, mockTransaction],
-        functionNames: ['revokeMintRole' as const, 'revokeBurnRole' as const],
+        functionNames: ['revokeRole' as const, 'revokeRole' as const],
       };
 
       const params = {
@@ -313,7 +337,7 @@ describe('Formatters', () => {
     it('should include pool address in description', () => {
       const transactionResult = {
         transactions: [mockTransaction],
-        functionNames: ['grantMintRole' as const],
+        functionNames: ['grantRole' as const],
       };
 
       const params = {
@@ -342,6 +366,7 @@ describe('Formatters', () => {
         decimals: 18,
         maxSupply: '1000000',
         preMint: '0',
+        poolType: 'BurnMintTokenPool' as const,
         remoteTokenPools: [],
       };
 
@@ -359,6 +384,7 @@ describe('Formatters', () => {
         decimals: 6,
         maxSupply: '1000000',
         preMint: '0',
+        poolType: 'BurnMintTokenPool' as const,
         remoteTokenPools: [],
       };
 
@@ -374,6 +400,7 @@ describe('Formatters', () => {
         decimals: 18,
         maxSupply: '1000000',
         preMint: '0',
+        poolType: 'BurnMintTokenPool' as const,
         remoteTokenPools: [],
       };
 
@@ -538,7 +565,7 @@ describe('Formatters', () => {
 
       const result = formatter.format(mockTransaction, input, mockPoolAddressMetadata);
 
-      expect(result.transactions[0]?.contractMethod?.name).toBe('setChainRateLimiterConfig');
+      expect(result.transactions[0]?.contractMethod?.name).toBe('setRateLimitConfig');
     });
   });
 
@@ -556,11 +583,13 @@ describe('Formatters', () => {
       // Create an interface provider that includes RegistryModuleOwnerCustom
       registerAdminInterfaceProvider = {
         getTokenPoolInterface: () => TokenPool__factory.createInterface(),
+        getTokenPoolV1Interface: () => TokenPoolV1__factory.createInterface(),
         getTokenPoolFactoryInterface: () => TokenPoolFactory__factory.createInterface(),
-        getFactoryBurnMintERC20Interface: () => FactoryBurnMintERC20__factory.createInterface(),
+        getCrossChainTokenInterface: () => CrossChainToken__factory.createInterface(),
         getRegistryModuleOwnerCustomInterface: () =>
           RegistryModuleOwnerCustom__factory.createInterface(),
         getTokenAdminRegistryInterface: () => TokenAdminRegistry__factory.createInterface(),
+        getAdvancedPoolHooksInterface: jest.fn(),
       };
       formatter = createRegisterAdminFormatter(registerAdminInterfaceProvider);
     });
@@ -732,11 +761,13 @@ describe('Formatters', () => {
       // Create an interface provider that includes TokenAdminRegistry
       tokenAdminRegistryInterfaceProvider = {
         getTokenPoolInterface: () => TokenPool__factory.createInterface(),
+        getTokenPoolV1Interface: () => TokenPoolV1__factory.createInterface(),
         getTokenPoolFactoryInterface: () => TokenPoolFactory__factory.createInterface(),
-        getFactoryBurnMintERC20Interface: () => FactoryBurnMintERC20__factory.createInterface(),
+        getCrossChainTokenInterface: () => CrossChainToken__factory.createInterface(),
         getRegistryModuleOwnerCustomInterface: () =>
           RegistryModuleOwnerCustom__factory.createInterface(),
         getTokenAdminRegistryInterface: () => TokenAdminRegistry__factory.createInterface(),
+        getAdvancedPoolHooksInterface: jest.fn(),
       };
       formatter = createTokenAdminRegistryFormatter(tokenAdminRegistryInterfaceProvider);
     });
@@ -937,7 +968,7 @@ describe('Formatters', () => {
       const allowListResult = allowListFormatter.format(
         mockTransaction,
         { adds: [], removes: [] },
-        mockPoolAddressMetadata,
+        mockAllowListMetadata,
       );
       const tokenResult = tokenDeploymentFormatter.format(
         mockTransaction,
@@ -947,6 +978,7 @@ describe('Formatters', () => {
           decimals: 18,
           maxSupply: '1',
           preMint: '0',
+          poolType: 'BurnMintTokenPool',
           remoteTokenPools: [],
         },
         mockBasicMetadata,
@@ -993,7 +1025,7 @@ describe('Formatters', () => {
       const allowListResult = allowListFormatter.format(
         mockTransaction,
         { adds: [], removes: [] },
-        mockPoolAddressMetadata,
+        mockAllowListMetadata,
       );
       const tokenResult = tokenDeploymentFormatter.format(
         mockTransaction,
@@ -1003,6 +1035,7 @@ describe('Formatters', () => {
           decimals: 18,
           maxSupply: '1',
           preMint: '0',
+          poolType: 'BurnMintTokenPool',
           remoteTokenPools: [],
         },
         mockBasicMetadata,
@@ -1065,7 +1098,7 @@ describe('Formatters', () => {
       const allowListResult = allowListFormatter.format(
         mockTransaction,
         { adds: [], removes: [] },
-        mockPoolAddressMetadata,
+        mockAllowListMetadata,
       );
       const tokenResult = tokenDeploymentFormatter.format(
         mockTransaction,
@@ -1075,6 +1108,7 @@ describe('Formatters', () => {
           decimals: 18,
           maxSupply: '1',
           preMint: '0',
+          poolType: 'BurnMintTokenPool',
           remoteTokenPools: [],
         },
         mockBasicMetadata,

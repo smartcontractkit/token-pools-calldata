@@ -20,7 +20,7 @@
  *   OUTPUT_FORMATS
  * } from './constants';
  *
- * const bytecode = BYTECODES.FactoryBurnMintERC20;
+ * const bytecode = BYTECODES.CROSS_CHAIN_TOKEN;
  * const format = OUTPUT_FORMATS.CALLDATA;
  * const error = ERROR_MESSAGES.INVALID_TOKEN_ADDRESS;
  * ```

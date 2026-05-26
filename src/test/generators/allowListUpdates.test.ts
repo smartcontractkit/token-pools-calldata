@@ -12,7 +12,7 @@ import {
   expectValidTransaction,
   expectValidCalldata,
 } from '../helpers';
-import { TokenPool__factory } from '../../typechain';
+import { AdvancedPoolHooks__factory, TokenPoolV1__factory } from '../../typechain';
 
 describe('AllowListUpdatesGenerator', () => {
   let generator: ReturnType<typeof createAllowListUpdatesGenerator>;
@@ -21,9 +21,11 @@ describe('AllowListUpdatesGenerator', () => {
 
   beforeEach(() => {
     mockLogger = createMockLogger();
-    const tokenPoolInterface = TokenPool__factory.createInterface();
+    // Default: v1 mode (no hooks), uses TokenPoolV1 interface
+    const tokenPoolV1Interface = TokenPoolV1__factory.createInterface();
     mockInterfaceProvider = createMockInterfaceProvider({
-      TokenPool: tokenPoolInterface,
+      TokenPoolV1: tokenPoolV1Interface,
+      AdvancedPoolHooks: AdvancedPoolHooks__factory.createInterface(),
     });
 
     generator = createAllowListUpdatesGenerator(mockLogger, mockInterfaceProvider);

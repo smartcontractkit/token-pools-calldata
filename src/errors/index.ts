@@ -21,6 +21,7 @@
  * - {@link RoleManagementError} - Role grant/revoke operation errors
  * - {@link AllowListUpdatesError} - Allow list configuration errors
  * - {@link RateLimiterConfigError} - Rate limiter configuration errors
+ * - {@link FinalityConfigError} - Finality config and FTF rate limit errors
  *
  * **Async Error Handling Utilities** (from AsyncErrorHandler):
  * - {@link Result} - Result type for operations (success/failure discriminated union)

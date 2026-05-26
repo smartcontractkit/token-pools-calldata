@@ -1,8 +1,8 @@
 /**
- * @fileoverview Token minting transaction generator for BurnMintERC20 tokens.
+ * @fileoverview Token minting transaction generator for CrossChainToken contracts.
  *
  * This module generates transactions for minting tokens to specified receivers.
- * Requires the caller to have the MINTER_ROLE on the BurnMintERC20 token contract.
+ * Requires the caller to have the MINTER_ROLE on the CrossChainToken contract.
  *
  * @module generators/tokenMint
  */
@@ -18,7 +18,7 @@ import { ILogger, IInterfaceProvider } from '../interfaces';
 /**
  * Generator interface for token minting transactions.
  *
- * Generates transactions for minting BurnMintERC20 tokens to specified receivers.
+ * Generates transactions for minting CrossChainToken tokens to specified receivers.
  * The caller (Safe multisig or EOA) must have the MINTER_ROLE granted on the token
  * contract for the transaction to succeed.
  *
@@ -33,7 +33,7 @@ export interface TokenMintGenerator {
    * Generates a token minting transaction.
    *
    * @param inputJson - JSON string containing mint parameters (receiver address and amount)
-   * @param tokenAddress - Address of the BurnMintERC20 token contract
+   * @param tokenAddress - Address of the CrossChainToken contract
    *
    * @returns Transaction data containing target address, encoded mint call, and operation type
    *
@@ -48,12 +48,12 @@ export interface TokenMintGenerator {
 /**
  * Creates a token minting transaction generator.
  *
- * Factory function that creates a generator for minting BurnMintERC20 tokens. The minting
+ * Factory function that creates a generator for minting CrossChainToken tokens. The minting
  * operation requires the caller to have been granted the MINTER_ROLE on the token contract,
  * typically done via the role management generator.
  *
  * @param logger - Logger instance for operation logging and debugging
- * @param interfaceProvider - Provider for contract ABI interfaces (BurnMintERC20)
+ * @param interfaceProvider - Provider for contract ABI interfaces (CrossChainToken)
  *
  * @returns Generator instance implementing {@link TokenMintGenerator} interface
  *
@@ -61,7 +61,7 @@ export interface TokenMintGenerator {
  * The generator follows this process:
  * 1. Validates token address format
  * 2. Validates input JSON against Zod schema (receiver address, amount)
- * 3. Encodes BurnMintERC20 `mint` function call
+ * 3. Encodes CrossChainToken `mint` function call
  * 4. Returns transaction data ready for execution
  *
  * Minter Role Requirement:
@@ -172,7 +172,7 @@ export function createTokenMintGenerator(
 
       try {
         // Get the token interface
-        const tokenInterface = interfaceProvider.getFactoryBurnMintERC20Interface();
+        const tokenInterface = interfaceProvider.getCrossChainTokenInterface();
 
         // Encode the function call to mint
         const data = tokenInterface.encodeFunctionData('mint', [

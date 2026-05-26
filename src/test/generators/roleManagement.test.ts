@@ -14,7 +14,7 @@ import {
   expectValidCalldata,
   expectValidTransactionArray,
 } from '../helpers';
-import { FactoryBurnMintERC20__factory } from '../../typechain';
+import { CrossChainToken__factory } from '../../typechain';
 
 describe('RoleManagementGenerator', () => {
   let generator: ReturnType<typeof createRoleManagementGenerator>;
@@ -23,9 +23,9 @@ describe('RoleManagementGenerator', () => {
 
   beforeEach(() => {
     mockLogger = createMockLogger();
-    const tokenInterface = FactoryBurnMintERC20__factory.createInterface();
+    const tokenInterface = CrossChainToken__factory.createInterface();
     mockInterfaceProvider = createMockInterfaceProvider({
-      BurnMintERC20: tokenInterface,
+      CrossChainToken: tokenInterface,
     });
 
     generator = createRoleManagementGenerator(mockLogger, mockInterfaceProvider);

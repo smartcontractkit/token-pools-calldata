@@ -62,6 +62,8 @@ import {
   validateCheckOwnerOptions,
   validateCheckPoolConfigOptions,
   validateCheckTokenAdminRegistryOptions,
+  validateFinalityConfigOptions,
+  validateUpdateAdvancedPoolHooksOptions,
 } from './validators';
 import { ethers } from 'ethers';
 import logger from './utils/logger';
@@ -69,6 +71,19 @@ import AccessControlABI from '../abis/AccessControl.json';
 import OwnableABI from '../abis/Ownable.json';
 import TokenPoolABI from '../abis/TokenPool.json';
 import TokenAdminRegistryABI from '../abis/TokenAdminRegistry.json';
+import { buildAllowedFinality } from './types/finalityConfig';
+
+// Minimal fragment for typeAndVersion — identical signature across all pool types;
+// not in the abstract TokenPool base so we define it inline rather than patching the ABI
+const TYPE_AND_VERSION_FRAGMENT = [
+  {
+    type: 'function',
+    name: 'typeAndVersion',
+    inputs: [],
+    outputs: [{ name: '', type: 'string', internalType: 'string' }],
+    stateMutability: 'pure',
+  },
+] as const;
 
 // Get service container with all dependencies wired up
 const container = getServiceContainer();
@@ -150,7 +165,7 @@ interface BaseDeploymentOptions extends BaseOptions {
  * Options for token deployment command (`generate-token-deployment`).
  *
  * @remarks
- * Deploys both BurnMintERC20 token and TokenPool in a single transaction
+ * Deploys both CrossChainToken and TokenPool in a single transaction
  * via TokenPoolFactory.deployToken().
  *
  * @internal
@@ -171,7 +186,7 @@ interface PoolDeploymentOptions extends BaseDeploymentOptions {}
  * Options for mint command (`generate-mint`).
  *
  * @remarks
- * Generates mint transaction for BurnMintERC20 tokens. Requires minter role.
+ * Generates mint transaction for CrossChainToken contracts. Requires MINTER_ROLE.
  *
  * @internal
  */
@@ -222,8 +237,11 @@ interface AllowListUpdatesOptions extends BaseOptions {
   /** Path to JSON input file with allow list updates */
   input: string;
 
-  /** TokenPool contract address */
+  /** TokenPool contract address (always required) */
   pool: string;
+
+  /** AdvancedPoolHooks contract address (optional; if omitted, uses v1 pool direct mode) */
+  hooks?: string;
 }
 
 /**
@@ -255,6 +273,9 @@ interface RateLimiterConfigOptions extends BaseOptions {
 interface AcceptOwnershipOptions {
   /** Contract address to accept ownership of */
   address: string;
+
+  /** Acceptance method: 'ownable' (default) or 'default-admin' */
+  method?: 'ownable' | 'default-admin';
 
   /** Path to output file (optional, defaults to stdout) */
   output?: string;
@@ -357,11 +378,70 @@ interface TokenAdminRegistryOptions {
 }
 
 /**
+ * Options for generate-finality-config command (`generate-finality-config`).
+ *
+ * @remarks
+ * Configures the allowed finality mode on a TokenPool v2 contract. Optionally
+ * sets a fast-finality transfer (FTF) rate limit bucket for a specific chain.
+ *
+ * @internal
+ */
+interface FinalityConfigOptions {
+  /** TokenPool contract address */
+  pool: string;
+
+  /** Block depth (1–65535). Omit for reset (WAIT_FOR_FINALITY). */
+  blockdepth?: string;
+
+  /** Enable WAIT_FOR_SAFE mode */
+  waitForSafe?: boolean;
+
+  /** Remote chain selector for FTF rate limits (required if any rate limit option is set) */
+  chainSelector?: string;
+
+  /** Outbound FTF token bucket capacity */
+  outboundCapacity?: string;
+
+  /** Outbound FTF token bucket rate */
+  outboundRate?: string;
+
+  /** Whether outbound FTF bucket is enabled */
+  outboundEnabled?: string;
+
+  /** Inbound FTF token bucket capacity */
+  inboundCapacity?: string;
+
+  /** Inbound FTF token bucket rate */
+  inboundRate?: string;
+
+  /** Whether inbound FTF bucket is enabled */
+  inboundEnabled?: string;
+
+  /** Path to output file (optional, defaults to stdout) */
+  output?: string;
+
+  /** Output format */
+  format?:
+    | typeof OUTPUT_FORMAT.CALLDATA
+    | typeof OUTPUT_FORMAT.SAFE_JSON
+    | typeof OUTPUT_FORMAT.JSON;
+
+  /** Safe multisig contract address (required for safe-json format) */
+  safe?: string;
+
+  /** Safe owner address (required for safe-json format) */
+  owner?: string;
+
+  /** Chain ID where transaction will be executed (required for safe-json format) */
+  chainId?: string;
+}
+
+/**
  * Options for check-roles command (`check-roles`).
  *
  * @remarks
  * Read-only command that queries MINTER_ROLE and BURNER_ROLE on a token contract.
- * Works with BurnMintERC20 and any token implementing the same AccessControl pattern.
+ * Works with CrossChainToken and any token implementing the same AccessControl pattern.
  *
  * @internal
  */
@@ -517,7 +597,7 @@ async function handleChainUpdate(options: ChainUpdateOptions): Promise<void> {
 /**
  * Handles the `generate-token-deployment` command.
  *
- * Generates deployment transaction for BurnMintERC20 token and TokenPool via
+ * Generates deployment transaction for CrossChainToken and TokenPool via
  * TokenPoolFactory.deployToken(). Uses CREATE2 for deterministic addresses.
  *
  * @param options - Command options from Commander.js
@@ -582,6 +662,7 @@ async function handlePoolDeployment(options: PoolDeploymentOptions): Promise<voi
     inputJson,
     options.deployer,
     options.salt,
+    options.safe,
     metadata,
   );
 
@@ -596,7 +677,7 @@ async function handlePoolDeployment(options: PoolDeploymentOptions): Promise<voi
 /**
  * Handles the `generate-mint` command.
  *
- * Generates mint transaction for BurnMintERC20 tokens. Requires minter role
+ * Generates mint transaction for CrossChainToken contracts. Requires MINTER_ROLE
  * to be granted to the transaction sender.
  *
  * @param options - Command options from Commander.js
@@ -650,6 +731,52 @@ async function handleAllowListUpdates(options: AllowListUpdatesOptions): Promise
   const inputPath = path.resolve(options.input);
   const inputJson = await fs.readFile(inputPath, 'utf-8');
 
+  const useHooks = !!options.hooks;
+  const targetAddress = useHooks ? options.hooks! : options.pool;
+
+  const metadata =
+    options.format === OUTPUT_FORMAT.SAFE_JSON
+      ? {
+          chainId: options.chainId!,
+          safeAddress: options.safe!,
+          ownerAddress: options.owner!,
+          contractAddress: targetAddress,
+          useHooks,
+        }
+      : undefined;
+
+  const { transaction, safeJson } = await transactionService.generateAllowListUpdates(
+    inputJson,
+    targetAddress,
+    useHooks,
+    metadata,
+  );
+
+  await outputService.write(
+    options.format || OUTPUT_FORMAT.CALLDATA,
+    transaction,
+    safeJson,
+    options.output,
+  );
+}
+
+/**
+ * Handles the `generate-update-advanced-pool-hooks` command.
+ *
+ * Generates transaction to set the AdvancedPoolHooks contract address on a TokenPool v2.
+ * Must be called before allow-list management functions on the hooks contract.
+ *
+ * @param options - Command options from Commander.js
+ * @internal
+ */
+async function handleUpdateAdvancedPoolHooks(
+  options: {
+    pool: string;
+    hooks: string;
+  } & BaseOptions,
+): Promise<void> {
+  validateUpdateAdvancedPoolHooksOptions(options);
+
   const metadata =
     options.format === OUTPUT_FORMAT.SAFE_JSON
       ? {
@@ -657,11 +784,12 @@ async function handleAllowListUpdates(options: AllowListUpdatesOptions): Promise
           safeAddress: options.safe!,
           ownerAddress: options.owner!,
           tokenPoolAddress: options.pool,
+          hooksAddress: options.hooks,
         }
       : undefined;
 
-  const { transaction, safeJson } = await transactionService.generateAllowListUpdates(
-    inputJson,
+  const { transaction, safeJson } = await transactionService.generateUpdateAdvancedPoolHooks(
+    options.hooks,
     options.pool,
     metadata,
   );
@@ -788,6 +916,7 @@ async function handleAcceptOwnership(options: AcceptOwnershipOptions): Promise<v
   const { transaction, safeJson } = await transactionService.generateAcceptOwnership(
     options.address,
     metadata,
+    options.method,
   );
 
   await outputService.write(
@@ -892,10 +1021,83 @@ async function handleTokenAdminRegistry(options: TokenAdminRegistryOptions): Pro
   );
 }
 
-// Role constants for BurnMintERC20
+// Role constants for CrossChainToken
 const MINTER_ROLE = ethers.keccak256(ethers.toUtf8Bytes('MINTER_ROLE'));
 const BURNER_ROLE = ethers.keccak256(ethers.toUtf8Bytes('BURNER_ROLE'));
 const DEFAULT_ADMIN_ROLE = ethers.ZeroHash;
+
+/**
+ * Handles the `generate-finality-config` command.
+ *
+ * Generates 1 or 2 transactions to configure the allowed finality mode on a
+ * TokenPool v2 contract. An optional second transaction configures FTF rate
+ * limits when `--chain-selector` is provided.
+ *
+ * @param options - Command options from Commander.js
+ * @internal
+ */
+async function handleFinalityConfig(options: FinalityConfigOptions): Promise<void> {
+  validateFinalityConfigOptions(options);
+
+  const allowedFinality = buildAllowedFinality(
+    options.blockdepth ?? '',
+    options.waitForSafe ?? false,
+  );
+
+  const hasFtfRateLimits = options.chainSelector !== undefined && options.chainSelector !== '';
+
+  // Build input JSON
+  interface FinalityInputData {
+    allowedFinality: string;
+    ftfRateLimits?: {
+      remoteChainSelector: string;
+      outboundConfig: { isEnabled: boolean; capacity: string; rate: string };
+      inboundConfig: { isEnabled: boolean; capacity: string; rate: string };
+    };
+  }
+  const inputData: FinalityInputData = { allowedFinality };
+
+  if (hasFtfRateLimits) {
+    inputData.ftfRateLimits = {
+      remoteChainSelector: options.chainSelector!,
+      outboundConfig: {
+        isEnabled: options.outboundEnabled !== 'false',
+        capacity: options.outboundCapacity ?? '0',
+        rate: options.outboundRate ?? '0',
+      },
+      inboundConfig: {
+        isEnabled: options.inboundEnabled !== 'false',
+        capacity: options.inboundCapacity ?? '0',
+        rate: options.inboundRate ?? '0',
+      },
+    };
+  }
+
+  const inputJson = JSON.stringify(inputData);
+
+  const metadata =
+    options.format === OUTPUT_FORMAT.SAFE_JSON
+      ? {
+          chainId: options.chainId!,
+          safeAddress: options.safe!,
+          ownerAddress: options.owner!,
+          tokenPoolAddress: options.pool,
+        }
+      : undefined;
+
+  const { transactions, safeJson } = await transactionService.generateFinalityConfig(
+    inputJson,
+    options.pool,
+    metadata,
+  );
+
+  await outputService.write(
+    options.format || OUTPUT_FORMAT.CALLDATA,
+    transactions,
+    safeJson,
+    options.output,
+  );
+}
 
 /**
  * Handles the `check-roles` command.
@@ -998,29 +1200,21 @@ async function handleCheckPoolConfig(options: CheckPoolConfigOptions): Promise<v
 
   const provider = new ethers.JsonRpcProvider(options.rpcUrl);
   const poolContract = new ethers.Contract(options.pool, TokenPoolABI, provider);
+  const poolContractTyped = new ethers.Contract(options.pool, TYPE_AND_VERSION_FRAGMENT, provider);
 
   logger.info('Checking pool configuration', { pool: options.pool });
 
   // Get basic pool info
-  const [
-    token,
-    decimals,
-    owner,
-    router,
-    rmnProxy,
-    rateLimitAdmin,
-    typeAndVersion,
-    allowListEnabled,
-  ] = (await Promise.all([
+  const [token, decimals, owner, dynamicConfig, rmnProxy, typeAndVersion] = (await Promise.all([
     poolContract.getFunction('getToken')(),
     poolContract.getFunction('getTokenDecimals')(),
     poolContract.getFunction('owner')(),
-    poolContract.getFunction('getRouter')(),
+    poolContract.getFunction('getDynamicConfig')(),
     poolContract.getFunction('getRmnProxy')(),
-    poolContract.getFunction('getRateLimitAdmin')(),
-    poolContract.getFunction('typeAndVersion')(),
-    poolContract.getFunction('getAllowListEnabled')(),
-  ])) as [string, number, string, string, string, string, string, boolean];
+    poolContractTyped.getFunction('typeAndVersion')(),
+  ])) as [string, number, string, [string, string, string], string, string];
+
+  const [router, rateLimitAdmin, feeAdmin] = dynamicConfig;
 
   logger.info('Pool basic info', {
     pool: options.pool,
@@ -1030,15 +1224,9 @@ async function handleCheckPoolConfig(options: CheckPoolConfigOptions): Promise<v
     router,
     rmnProxy,
     rateLimitAdmin,
+    feeAdmin,
     typeAndVersion,
-    allowListEnabled,
   });
-
-  // Get allow list if enabled
-  if (allowListEnabled) {
-    const allowList = (await poolContract.getFunction('getAllowList')()) as string[];
-    logger.info('Allow list', { count: allowList.length, addresses: allowList });
-  }
 
   // Get supported chains
   let chainSelectors: bigint[];
@@ -1073,12 +1261,13 @@ async function handleCheckPoolConfig(options: CheckPoolConfigOptions): Promise<v
       }
 
       // Get chain-specific configuration
-      const [remotePools, remoteToken, outboundState, inboundState] = (await Promise.all([
+      const [remotePools, remoteToken, rateLimiterStates] = (await Promise.all([
         poolContract.getFunction('getRemotePools')(chainSelector),
         poolContract.getFunction('getRemoteToken')(chainSelector),
-        poolContract.getFunction('getCurrentOutboundRateLimiterState')(chainSelector),
-        poolContract.getFunction('getCurrentInboundRateLimiterState')(chainSelector),
-      ])) as [string[], string, RateLimiterState, RateLimiterState];
+        poolContract.getFunction('getCurrentRateLimiterState')(chainSelector, false),
+      ])) as [string[], string, [RateLimiterState, RateLimiterState]];
+
+      const [outboundState, inboundState] = rateLimiterStates;
 
       logger.info(`Chain ${chainSelectorStr} configuration`, {
         chainSelector: chainSelectorStr,
@@ -1203,7 +1392,7 @@ program
 
 program
   .command('generate-token-deployment')
-  .description('Generate deployment transaction for BurnMintERC20 token and pool')
+  .description('Generate deployment transaction for CrossChainToken and pool')
   .requiredOption('-i, --input <path>', 'Path to input JSON file')
   .requiredOption('-d, --deployer <address>', 'TokenPoolFactory contract address')
   .requiredOption('--salt <bytes32>', 'Salt for create2')
@@ -1216,12 +1405,7 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleTokenDeployment as (options: TokenDeploymentOptions) => Promise<void>,
-      'generate-token-deployment',
-    ),
-  );
+  .action(withErrorHandling(handleTokenDeployment, 'generate-token-deployment'));
 
 program
   .command('generate-pool-deployment')
@@ -1235,19 +1419,14 @@ program
       .choices([OUTPUT_FORMAT.CALLDATA, OUTPUT_FORMAT.SAFE_JSON, OUTPUT_FORMAT.JSON])
       .default(OUTPUT_FORMAT.CALLDATA),
   )
-  .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
+  .option('-s, --safe <address>', 'Safe address (required — used as futureOwner in factory call)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handlePoolDeployment as (options: PoolDeploymentOptions) => Promise<void>,
-      'generate-pool-deployment',
-    ),
-  );
+  .action(withErrorHandling(handlePoolDeployment, 'generate-pool-deployment'));
 
 program
   .command('generate-mint')
-  .description('Generate mint transaction for BurnMintERC20 token')
+  .description('Generate mint transaction for CrossChainToken')
   .requiredOption('-t, --token <address>', 'Token contract address')
   .requiredOption('-r, --receiver <address>', 'Receiver address')
   .requiredOption('-a, --amount <amount>', 'Amount to mint (as string for large numbers)')
@@ -1260,9 +1439,7 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(handleMint as (options: MintOptions) => Promise<void>, 'generate-mint'),
-  );
+  .action(withErrorHandling(handleMint, 'generate-mint'));
 
 program
   .command('generate-grant-roles')
@@ -1286,18 +1463,21 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleGrantRoles as (options: GrantRolesOptions) => Promise<void>,
-      'generate-grant-roles',
-    ),
-  );
+  .action(withErrorHandling(handleGrantRoles, 'generate-grant-roles'));
 
 program
   .command('generate-allow-list-updates')
-  .description('Generate transaction to update token pool allow list')
+  .description(
+    'Generate transaction to update allow list.\n' +
+      'Without --hooks: calls applyAllowListUpdates on the pool directly (v1).\n' +
+      'With --hooks: calls applyAllowListUpdates on the AdvancedPoolHooks contract (v2).',
+  )
   .requiredOption('-i, --input <path>', 'Path to input JSON file')
-  .requiredOption('-p, --pool <address>', 'Token pool contract address')
+  .requiredOption('-p, --pool <address>', 'TokenPool contract address')
+  .option(
+    '-k, --hooks <address>',
+    'AdvancedPoolHooks contract address (v2 mode; if omitted uses pool direct v1 mode)',
+  )
   .option('-o, --output <path>', 'Path to output file (defaults to stdout)')
   .addOption(
     new Option('-f, --format <type>', 'Output format')
@@ -1307,12 +1487,26 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleAllowListUpdates as (options: AllowListUpdatesOptions) => Promise<void>,
-      'generate-allow-list-updates',
-    ),
-  );
+  .action(withErrorHandling(handleAllowListUpdates, 'generate-allow-list-updates'));
+
+program
+  .command('generate-update-advanced-pool-hooks')
+  .description('Generate transaction to set the AdvancedPoolHooks contract on a TokenPool v2')
+  .requiredOption('-p, --pool <address>', 'Token pool contract address')
+  .requiredOption(
+    '-k, --hooks <address>',
+    'AdvancedPoolHooks contract address (use zero address to remove)',
+  )
+  .option('-o, --output <path>', 'Path to output file (defaults to stdout)')
+  .addOption(
+    new Option('-f, --format <type>', 'Output format')
+      .choices([OUTPUT_FORMAT.CALLDATA, OUTPUT_FORMAT.SAFE_JSON, OUTPUT_FORMAT.JSON])
+      .default(OUTPUT_FORMAT.CALLDATA),
+  )
+  .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
+  .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
+  .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
+  .action(withErrorHandling(handleUpdateAdvancedPoolHooks, 'generate-update-advanced-pool-hooks'));
 
 program
   .command('generate-rate-limiter-config')
@@ -1328,17 +1522,20 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleRateLimiterConfig as (options: RateLimiterConfigOptions) => Promise<void>,
-      'generate-rate-limiter-config',
-    ),
-  );
+  .action(withErrorHandling(handleRateLimiterConfig, 'generate-rate-limiter-config'));
 
 program
   .command('generate-accept-ownership')
   .description('Generate transaction to accept ownership of a contract (token, pool, etc.)')
   .requiredOption('-a, --address <address>', 'Contract address to accept ownership of')
+  .addOption(
+    new Option(
+      '--method <type>',
+      'Acceptance method: ownable (default, calls acceptOwnership) or default-admin (calls acceptDefaultAdminTransfer)',
+    )
+      .choices(['ownable', 'default-admin'])
+      .default('ownable'),
+  )
   .option('-o, --output <path>', 'Path to output file (defaults to stdout)')
   .addOption(
     new Option('-f, --format <type>', 'Output format')
@@ -1348,12 +1545,7 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleAcceptOwnership as (options: AcceptOwnershipOptions) => Promise<void>,
-      'generate-accept-ownership',
-    ),
-  );
+  .action(withErrorHandling(handleAcceptOwnership, 'generate-accept-ownership'));
 
 program
   .command('generate-register-admin')
@@ -1374,12 +1566,7 @@ program
   .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
   .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
   .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleRegisterAdmin as (options: RegisterAdminOptions) => Promise<void>,
-      'generate-register-admin',
-    ),
-  );
+  .action(withErrorHandling(handleRegisterAdmin, 'generate-register-admin'));
 
 program
   .command('generate-token-admin-registry')
@@ -1404,39 +1591,63 @@ program
   .option('--safe <address>', 'Safe address (required for safe-json format)')
   .option('--owner <address>', 'Owner address (required for safe-json format)')
   .option('--chain-id <id>', 'Chain ID (required for safe-json format)')
-  .action(
-    withErrorHandling(
-      handleTokenAdminRegistry as (options: TokenAdminRegistryOptions) => Promise<void>,
-      'generate-token-admin-registry',
-    ),
-  );
+  .action(withErrorHandling(handleTokenAdminRegistry, 'generate-token-admin-registry'));
+
+program
+  .command('generate-finality-config')
+  .description(
+    'Generate transaction to set the allowed finality config on a TokenPool v2 contract.\n' +
+      'Optionally generates a second transaction to configure FTF rate limits for a remote chain.',
+  )
+  .requiredOption('--pool <address>', 'TokenPool contract address')
+  .option(
+    '--blockdepth <n>',
+    'Block depth for fast-finality (1–65535). Omit to reset to WAIT_FOR_FINALITY.',
+  )
+  .option('--wait-for-safe', 'Enable WAIT_FOR_SAFE mode (can be combined with --blockdepth)')
+  .option(
+    '--chain-selector <selector>',
+    'Remote chain selector for FTF rate limits (required when any rate limit option is set)',
+  )
+  .option('--outbound-capacity <amount>', 'Outbound FTF token bucket capacity')
+  .option('--outbound-rate <amount>', 'Outbound FTF token bucket rate (tokens/second)')
+  .option(
+    '--outbound-enabled <bool>',
+    'Enable outbound FTF bucket (default: true if omitted with --chain-selector)',
+  )
+  .option('--inbound-capacity <amount>', 'Inbound FTF token bucket capacity')
+  .option('--inbound-rate <amount>', 'Inbound FTF token bucket rate (tokens/second)')
+  .option(
+    '--inbound-enabled <bool>',
+    'Enable inbound FTF bucket (default: true if omitted with --chain-selector)',
+  )
+  .option('-o, --output <path>', 'Path to output file (defaults to stdout)')
+  .addOption(
+    new Option('-f, --format <type>', 'Output format')
+      .choices([OUTPUT_FORMAT.CALLDATA, OUTPUT_FORMAT.SAFE_JSON, OUTPUT_FORMAT.JSON])
+      .default(OUTPUT_FORMAT.CALLDATA),
+  )
+  .option('-s, --safe <address>', 'Safe address (required for safe-json format)')
+  .option('-w, --owner <address>', 'Owner address (required for safe-json format)')
+  .option('-c, --chain-id <id>', 'Chain ID (required for safe-json format)')
+  .action(withErrorHandling(handleFinalityConfig, 'generate-finality-config'));
 
 program
   .command('check-roles')
   .description(
-    'Check if an account has MINTER_ROLE and BURNER_ROLE on a token (BurnMintERC20 or compatible)',
+    'Check if an account has MINTER_ROLE and BURNER_ROLE on a CrossChainToken or compatible contract',
   )
   .requiredOption('--rpc-url <url>', 'RPC URL to connect to')
   .requiredOption('--token <address>', 'Token contract address')
   .requiredOption('--account <address>', 'Account address to check roles for')
-  .action(
-    withErrorHandling(
-      handleCheckRoles as (options: CheckRolesOptions) => Promise<void>,
-      'check-roles',
-    ),
-  );
+  .action(withErrorHandling(handleCheckRoles, 'check-roles'));
 
 program
   .command('check-owner')
   .description('Check the owner of a contract (TokenPool, token, or any Ownable contract)')
   .requiredOption('--rpc-url <url>', 'RPC URL to connect to')
   .requiredOption('--contract <address>', 'Contract address to check owner for')
-  .action(
-    withErrorHandling(
-      handleCheckOwner as (options: CheckOwnerOptions) => Promise<void>,
-      'check-owner',
-    ),
-  );
+  .action(withErrorHandling(handleCheckOwner, 'check-owner'));
 
 program
   .command('check-pool-config')
@@ -1447,12 +1658,7 @@ program
     '--chains <selectors>',
     'Comma-separated chain selectors to check (if not provided, checks all supported chains)',
   )
-  .action(
-    withErrorHandling(
-      handleCheckPoolConfig as (options: CheckPoolConfigOptions) => Promise<void>,
-      'check-pool-config',
-    ),
-  );
+  .action(withErrorHandling(handleCheckPoolConfig, 'check-pool-config'));
 
 program
   .command('check-token-admin-registry')
@@ -1462,12 +1668,7 @@ program
   .requiredOption('--rpc-url <url>', 'RPC URL to connect to')
   .requiredOption('--token-admin-registry <address>', 'TokenAdminRegistry contract address')
   .requiredOption('--token <address>', 'Token contract address')
-  .action(
-    withErrorHandling(
-      handleCheckTokenAdminRegistry as (options: CheckTokenAdminRegistryOptions) => Promise<void>,
-      'check-token-admin-registry',
-    ),
-  );
+  .action(withErrorHandling(handleCheckTokenAdminRegistry, 'check-token-admin-registry'));
 
 // Parse command line arguments
 void program.parse(process.argv);

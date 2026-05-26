@@ -23,7 +23,7 @@ import { ethers } from 'ethers';
  * Contract Interfaces:
  * - **TokenPool**: Chain updates, allow list, rate limiter operations
  * - **TokenPoolFactory**: Token and pool deployment operations
- * - **FactoryBurnMintERC20**: Token minting and role management operations
+ * - **CrossChainToken**: Token minting and role management operations
  *
  * @example
  * ```typescript
@@ -55,10 +55,20 @@ export interface IInterfaceProvider {
    * @remarks
    * Used by generators for:
    * - applyChainUpdates (chain update generator)
-   * - applyAllowListUpdates (allow list generator)
-   * - setChainRateLimiterConfig (rate limiter generator)
+   * - setRateLimitConfig (rate limiter generator)
    */
   getTokenPoolInterface(): ethers.Interface;
+
+  /**
+   * Gets the TokenPool v1 contract interface.
+   *
+   * @returns ethers.Interface for TokenPool v1 contract
+   *
+   * @remarks
+   * Used by generators for:
+   * - applyAllowListUpdates (allow list generator, v1 pool path)
+   */
+  getTokenPoolV1Interface(): ethers.Interface;
 
   /**
    * Gets the TokenPoolFactory contract interface.
@@ -73,16 +83,16 @@ export interface IInterfaceProvider {
   getTokenPoolFactoryInterface(): ethers.Interface;
 
   /**
-   * Gets the FactoryBurnMintERC20 contract interface.
+   * Gets the CrossChainToken contract interface.
    *
-   * @returns ethers.Interface for FactoryBurnMintERC20 contract
+   * @returns ethers.Interface for CrossChainToken contract
    *
    * @remarks
    * Used by generators for:
    * - mint (token mint generator)
-   * - grantMintAndBurn, revokeMintRole, revokeBurnRole (role management generator)
+   * - grantRole, revokeRole, grantMintAndBurnRoles (role management generator)
    */
-  getFactoryBurnMintERC20Interface(): ethers.Interface;
+  getCrossChainTokenInterface(): ethers.Interface;
 
   /**
    * Gets the RegistryModuleOwnerCustom contract interface.
@@ -109,4 +119,15 @@ export interface IInterfaceProvider {
    * - acceptAdminRole (token admin registry generator)
    */
   getTokenAdminRegistryInterface(): ethers.Interface;
+
+  /**
+   * Gets the AdvancedPoolHooks contract interface.
+   *
+   * @returns ethers.Interface for AdvancedPoolHooks contract
+   *
+   * @remarks
+   * Used by generators for:
+   * - applyAllowListUpdates (allow list generator)
+   */
+  getAdvancedPoolHooksInterface(): ethers.Interface;
 }

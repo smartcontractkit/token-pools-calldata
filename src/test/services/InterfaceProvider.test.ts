@@ -7,7 +7,7 @@ import { createInterfaceProvider } from '../../services/InterfaceProvider';
 import {
   TokenPool__factory,
   TokenPoolFactory__factory,
-  FactoryBurnMintERC20__factory,
+  CrossChainToken__factory,
   RegistryModuleOwnerCustom__factory,
   TokenAdminRegistry__factory,
 } from '../../typechain';
@@ -91,10 +91,10 @@ describe('InterfaceProvider', () => {
     });
   });
 
-  describe('getFactoryBurnMintERC20Interface', () => {
-    it('should return FactoryBurnMintERC20 interface', () => {
+  describe('getCrossChainTokenInterface', () => {
+    it('should return CrossChainToken interface', () => {
       const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
 
       expect(tokenInterface).toBeDefined();
       expect(tokenInterface.fragments.length).toBeGreaterThan(0);
@@ -102,58 +102,44 @@ describe('InterfaceProvider', () => {
 
     it('should cache and return same interface instance on subsequent calls', () => {
       const provider = createInterfaceProvider();
-      const firstCall = provider.getFactoryBurnMintERC20Interface();
-      const secondCall = provider.getFactoryBurnMintERC20Interface();
+      const firstCall = provider.getCrossChainTokenInterface();
+      const secondCall = provider.getCrossChainTokenInterface();
 
       expect(firstCall).toBe(secondCall);
     });
 
     it('should have mint function', () => {
       const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
 
       const fragment = tokenInterface.getFunction('mint');
       expect(fragment).toBeDefined();
       expect(fragment?.name).toBe('mint');
     });
 
-    it('should have grantMintRole function', () => {
+    it('should have grantRole function', () => {
       const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
 
-      const fragment = tokenInterface.getFunction('grantMintRole');
-      expect(fragment).toBeDefined();
+      const fragment = tokenInterface.getFunction('grantRole');
+      expect(fragment).not.toBeNull();
+      expect(fragment?.name).toBe('grantRole');
     });
 
-    it('should have grantBurnRole function', () => {
+    it('should have revokeRole function', () => {
       const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
 
-      const fragment = tokenInterface.getFunction('grantBurnRole');
-      expect(fragment).toBeDefined();
+      const fragment = tokenInterface.getFunction('revokeRole');
+      expect(fragment).not.toBeNull();
+      expect(fragment?.name).toBe('revokeRole');
     });
 
     it('should have grantMintAndBurnRoles function', () => {
       const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
 
       const fragment = tokenInterface.getFunction('grantMintAndBurnRoles');
-      expect(fragment).toBeDefined();
-    });
-
-    it('should have revokeMintRole function', () => {
-      const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
-
-      const fragment = tokenInterface.getFunction('revokeMintRole');
-      expect(fragment).toBeDefined();
-    });
-
-    it('should have revokeBurnRole function', () => {
-      const provider = createInterfaceProvider();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
-
-      const fragment = tokenInterface.getFunction('revokeBurnRole');
       expect(fragment).toBeDefined();
     });
   });
@@ -234,7 +220,7 @@ describe('InterfaceProvider', () => {
 
       const tokenPoolInterface = provider.getTokenPoolInterface();
       const factoryInterface = provider.getTokenPoolFactoryInterface();
-      const tokenInterface = provider.getFactoryBurnMintERC20Interface();
+      const tokenInterface = provider.getCrossChainTokenInterface();
       const registryModuleInterface = provider.getRegistryModuleOwnerCustomInterface();
       const tokenAdminRegistryInterface = provider.getTokenAdminRegistryInterface();
 
@@ -269,14 +255,14 @@ describe('InterfaceProvider', () => {
       // Get all interfaces
       const tokenPool1 = provider.getTokenPoolInterface();
       const factory1 = provider.getTokenPoolFactoryInterface();
-      const token1 = provider.getFactoryBurnMintERC20Interface();
+      const token1 = provider.getCrossChainTokenInterface();
       const registryModule1 = provider.getRegistryModuleOwnerCustomInterface();
       const tokenAdminRegistry1 = provider.getTokenAdminRegistryInterface();
 
       // Get them again
       const tokenPool2 = provider.getTokenPoolInterface();
       const factory2 = provider.getTokenPoolFactoryInterface();
-      const token2 = provider.getFactoryBurnMintERC20Interface();
+      const token2 = provider.getCrossChainTokenInterface();
       const registryModule2 = provider.getRegistryModuleOwnerCustomInterface();
       const tokenAdminRegistry2 = provider.getTokenAdminRegistryInterface();
 
@@ -307,10 +293,10 @@ describe('InterfaceProvider', () => {
       expect(providerInterface.fragments.length).toBe(factoryInterface.fragments.length);
     });
 
-    it('FactoryBurnMintERC20 interface should match factory-created interface', () => {
+    it('CrossChainToken interface should match factory-created interface', () => {
       const provider = createInterfaceProvider();
-      const providerInterface = provider.getFactoryBurnMintERC20Interface();
-      const factoryInterface = FactoryBurnMintERC20__factory.createInterface();
+      const providerInterface = provider.getCrossChainTokenInterface();
+      const factoryInterface = CrossChainToken__factory.createInterface();
 
       expect(providerInterface.fragments.length).toBe(factoryInterface.fragments.length);
     });
@@ -340,7 +326,7 @@ describe('InterfaceProvider', () => {
       for (let i = 0; i < 10; i++) {
         provider.getTokenPoolInterface();
         provider.getTokenPoolFactoryInterface();
-        provider.getFactoryBurnMintERC20Interface();
+        provider.getCrossChainTokenInterface();
         provider.getRegistryModuleOwnerCustomInterface();
         provider.getTokenAdminRegistryInterface();
       }

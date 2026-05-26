@@ -123,6 +123,7 @@ describe('validateTokenDeploymentOptions', () => {
   const baseValidOptions = {
     deployer: VALID_ADDRESSES.deployer,
     salt: VALID_SALTS.sequential,
+    safe: VALID_ADDRESSES.safe,
   };
 
   describe('calldata format', () => {
@@ -194,6 +195,7 @@ describe('validatePoolDeploymentOptions', () => {
   const baseValidOptions = {
     deployer: VALID_ADDRESSES.deployer,
     salt: VALID_SALTS.random,
+    safe: VALID_ADDRESSES.safe,
   };
 
   it('should accept valid options', () => {

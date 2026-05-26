@@ -16,7 +16,7 @@ import {
   expectValidTransaction,
   expectValidCalldata,
 } from '../helpers';
-import { TokenPoolFactory__factory, FactoryBurnMintERC20__factory } from '../../typechain';
+import { TokenPoolFactory__factory, CrossChainToken__factory } from '../../typechain';
 
 describe('TokenDeploymentGenerator', () => {
   let generator: ReturnType<typeof createTokenDeploymentGenerator>;
@@ -29,10 +29,10 @@ describe('TokenDeploymentGenerator', () => {
   beforeEach(() => {
     mockLogger = createMockLogger();
     const factoryInterface = TokenPoolFactory__factory.createInterface();
-    const tokenInterface = FactoryBurnMintERC20__factory.createInterface();
+    const tokenInterface = CrossChainToken__factory.createInterface();
     mockInterfaceProvider = createMockInterfaceProvider({
       TokenPoolFactory: factoryInterface,
-      BurnMintERC20: tokenInterface,
+      CrossChainToken: tokenInterface,
     });
     mockAddressComputer = createMockAddressComputer(predictedTokenAddress);
 
@@ -143,6 +143,27 @@ describe('TokenDeploymentGenerator', () => {
       expectValidTransaction(result);
       expectValidCalldata(result.data);
     });
+
+    it('should default to BurnMintTokenPool when poolType is omitted', async () => {
+      const withDefault = JSON.stringify({ ...VALID_TOKEN_PARAMS });
+      const withExplicit = JSON.stringify({ ...VALID_TOKEN_PARAMS, poolType: 'BurnMintTokenPool' });
+
+      const defaultResult = await generator.generate(
+        withDefault,
+        VALID_ADDRESSES.deployer,
+        VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
+      );
+      const explicitResult = await generator.generate(
+        withExplicit,
+        VALID_ADDRESSES.deployer,
+        VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
+      );
+
+      expectValidCalldata(defaultResult.data);
+      expect(defaultResult.data).toBe(explicitResult.data);
+    });
   });
 
   describe('LockReleaseTokenPool Deployment', () => {
@@ -179,6 +200,31 @@ describe('TokenDeploymentGenerator', () => {
       );
 
       expectValidTransaction(result);
+    });
+
+    it('should produce different calldata than BurnMintTokenPool', async () => {
+      const burnMintJson = JSON.stringify({ ...VALID_TOKEN_PARAMS, poolType: 'BurnMintTokenPool' });
+      const lockReleaseJson = JSON.stringify({
+        ...VALID_TOKEN_PARAMS,
+        poolType: 'LockReleaseTokenPool',
+      });
+
+      const burnMintResult = await generator.generate(
+        burnMintJson,
+        VALID_ADDRESSES.deployer,
+        VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
+      );
+      const lockReleaseResult = await generator.generate(
+        lockReleaseJson,
+        VALID_ADDRESSES.deployer,
+        VALID_SALTS.sequential,
+        VALID_ADDRESSES.safe,
+      );
+
+      expectValidCalldata(burnMintResult.data);
+      expectValidCalldata(lockReleaseResult.data);
+      expect(burnMintResult.data).not.toBe(lockReleaseResult.data);
     });
   });
 
@@ -301,6 +347,22 @@ describe('TokenDeploymentGenerator', () => {
         ...VALID_TOKEN_PARAMS,
         decimals: 19,
         poolType: 'BurnMintTokenPool',
+      });
+
+      await expect(
+        generator.generate(
+          inputJson,
+          VALID_ADDRESSES.deployer,
+          VALID_SALTS.sequential,
+          VALID_ADDRESSES.safe,
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('should throw error for invalid poolType value', async () => {
+      const inputJson = JSON.stringify({
+        ...VALID_TOKEN_PARAMS,
+        poolType: 'InvalidPoolType',
       });
 
       await expect(

@@ -79,10 +79,12 @@ export function createSpyLogger(): SpyLogger {
  */
 export function createMockInterfaceProvider(interfaces: {
   TokenPool?: Interface;
+  TokenPoolV1?: Interface;
   TokenPoolFactory?: Interface;
-  BurnMintERC20?: Interface;
+  CrossChainToken?: Interface;
   RegistryModuleOwnerCustom?: Interface;
   TokenAdminRegistry?: Interface;
+  AdvancedPoolHooks?: Interface;
 }): IInterfaceProvider {
   return {
     getTokenPoolInterface(): Interface {
@@ -91,17 +93,23 @@ export function createMockInterfaceProvider(interfaces: {
       }
       return interfaces.TokenPool;
     },
+    getTokenPoolV1Interface(): Interface {
+      if (!interfaces.TokenPoolV1) {
+        throw new Error('No mock interface provided for TokenPoolV1');
+      }
+      return interfaces.TokenPoolV1;
+    },
     getTokenPoolFactoryInterface(): Interface {
       if (!interfaces.TokenPoolFactory) {
         throw new Error('No mock interface provided for TokenPoolFactory');
       }
       return interfaces.TokenPoolFactory;
     },
-    getFactoryBurnMintERC20Interface(): Interface {
-      if (!interfaces.BurnMintERC20) {
-        throw new Error('No mock interface provided for BurnMintERC20');
+    getCrossChainTokenInterface(): Interface {
+      if (!interfaces.CrossChainToken) {
+        throw new Error('No mock interface provided for CrossChainToken');
       }
-      return interfaces.BurnMintERC20;
+      return interfaces.CrossChainToken;
     },
     getRegistryModuleOwnerCustomInterface(): Interface {
       if (!interfaces.RegistryModuleOwnerCustom) {
@@ -114,6 +122,12 @@ export function createMockInterfaceProvider(interfaces: {
         throw new Error('No mock interface provided for TokenAdminRegistry');
       }
       return interfaces.TokenAdminRegistry;
+    },
+    getAdvancedPoolHooksInterface(): Interface {
+      if (!interfaces.AdvancedPoolHooks) {
+        throw new Error('No mock interface provided for AdvancedPoolHooks');
+      }
+      return interfaces.AdvancedPoolHooks;
     },
   };
 }

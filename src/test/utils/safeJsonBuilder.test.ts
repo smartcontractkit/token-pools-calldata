@@ -12,7 +12,7 @@ import {
 } from '../../utils/safeJsonBuilder';
 import { SafeOperationType, SAFE_TX_BUILDER_VERSION } from '../../types/safe';
 import { DEFAULTS } from '../../config';
-import { TokenPool__factory, FactoryBurnMintERC20__factory } from '../../typechain';
+import { TokenPool__factory, CrossChainToken__factory } from '../../typechain';
 
 describe('buildSafeTransactionJson', () => {
   const mockMetadata = {
@@ -232,7 +232,7 @@ describe('buildSafeTransactionJson', () => {
   });
 
   it('should handle different contract interfaces', () => {
-    const burnMintInterface = FactoryBurnMintERC20__factory.createInterface();
+    const burnMintInterface = CrossChainToken__factory.createInterface();
 
     const options: SafeJsonBuilderOptions = {
       transaction: mockTransaction,
@@ -275,7 +275,7 @@ describe('buildMultiSafeTransactionJson', () => {
   let burnMintInterface: ethers.Interface;
 
   beforeEach(() => {
-    burnMintInterface = FactoryBurnMintERC20__factory.createInterface();
+    burnMintInterface = CrossChainToken__factory.createInterface();
   });
 
   it('should build valid multi-transaction Safe JSON', () => {
@@ -300,7 +300,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Multi Test',
       description: 'Multi Description',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -338,7 +338,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -370,13 +370,13 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
 
-    expect(result.transactions[0]?.contractMethod?.name).toBe('grantMintRole');
-    expect(result.transactions[1]?.contractMethod?.name).toBe('grantBurnRole');
+    expect(result.transactions[0]?.contractMethod?.name).toBe('grantRole');
+    expect(result.transactions[1]?.contractMethod?.name).toBe('grantRole');
   });
 
   it('should throw error for mismatched array lengths', () => {
@@ -401,7 +401,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole'], // Only 1 function name for 2 transactions
+      functionNames: ['grantRole'], // Only 1 function name for 2 transactions
     };
 
     expect(() => buildMultiSafeTransactionJson(options)).toThrow(
@@ -449,7 +449,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole'],
+      functionNames: ['grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -471,7 +471,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole', 'grantMintRole', 'grantBurnRole', 'mint'],
+      functionNames: ['grantRole', 'grantRole', 'grantRole', 'grantRole', 'mint'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -501,7 +501,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -535,7 +535,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -567,7 +567,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole', 'grantBurnRole'],
+      functionNames: ['grantRole', 'grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);
@@ -594,7 +594,7 @@ describe('buildMultiSafeTransactionJson', () => {
       name: 'Test',
       description: 'Test',
       contractInterface: burnMintInterface,
-      functionNames: ['grantMintRole'],
+      functionNames: ['grantRole'],
     };
 
     const result = buildMultiSafeTransactionJson(options);

@@ -8,11 +8,7 @@
  * @module generators/registerAdmin
  */
 
-import {
-  registerAdminInputSchema,
-  RegistrationMethod,
-  REGISTRATION_METHOD,
-} from '../types/registerAdmin';
+import { registerAdminInputSchema, REGISTRATION_METHOD } from '../types/registerAdmin';
 import { SafeOperationType, SafeTransactionDataBase } from '../types/safe';
 import { DEFAULTS } from '../config';
 import { RegisterAdminError } from '../errors';
@@ -135,7 +131,7 @@ export function createRegisterAdminGenerator(
         const moduleInterface = interfaceProvider.getRegistryModuleOwnerCustomInterface();
 
         // Get the function name based on registration method
-        const functionName = REGISTRATION_FUNCTION_NAMES[parsedInput.method as RegistrationMethod];
+        const functionName = REGISTRATION_FUNCTION_NAMES[parsedInput.method];
 
         // Encode the function call
         const data = moduleInterface.encodeFunctionData(functionName, [parsedInput.tokenAddress]);

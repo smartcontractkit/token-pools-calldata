@@ -26,10 +26,12 @@ describe('RegisterAdminGenerator', () => {
     // Create a mock interface provider that includes the RegistryModuleOwnerCustom interface
     mockInterfaceProvider = {
       getTokenPoolInterface: jest.fn(),
+      getTokenPoolV1Interface: jest.fn(),
       getTokenPoolFactoryInterface: jest.fn(),
-      getFactoryBurnMintERC20Interface: jest.fn(),
+      getCrossChainTokenInterface: jest.fn(),
       getRegistryModuleOwnerCustomInterface: () => registryInterface,
       getTokenAdminRegistryInterface: jest.fn(),
+      getAdvancedPoolHooksInterface: jest.fn(),
     };
 
     generator = createRegisterAdminGenerator(mockLogger, mockInterfaceProvider);

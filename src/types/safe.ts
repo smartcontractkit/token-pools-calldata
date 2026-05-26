@@ -331,7 +331,7 @@ export interface SafeTransactionBuilderTransaction extends SafeTransactionDataBa
  * ```typescript
  * const meta: SafeTransactionBuilderMeta = {
  *   name: "Deploy Cross-Chain Token",
- *   description: "Deploy BurnMintERC20 token with TokenPool and configure Base Sepolia connection",
+ *   description: "Deploy CrossChainToken with TokenPool and configure Base Sepolia connection",
  *   txBuilderVersion: "1.18.0",
  *   createdFromSafeAddress: "0x5419c6d83473d1c653e7b51e8568fafedce94f01",
  *   createdFromOwnerAddress: "0x0000000000000000000000000000000000000000"
@@ -401,7 +401,7 @@ export interface SafeTransactionBuilderMeta {
  *   createdAt: Date.now(),
  *   meta: {
  *     name: "Deploy Token and Pool",
- *     description: "Deploy BurnMintERC20 token with cross-chain pool",
+ *     description: "Deploy CrossChainToken with cross-chain pool",
  *     txBuilderVersion: "1.18.0",
  *     createdFromSafeAddress: "0x5419c6d83473d1c653e7b51e8568fafedce94f01",
  *     createdFromOwnerAddress: "0x0000000000000000000000000000000000000000"
